@@ -1,0 +1,190 @@
+# LoopWave
+
+A local-first music player built around one thing other players do badly: looping an
+arbitrary section of a track, cleanly, for as long as you need it. Set an A, set a B,
+and LoopWave repeats just that passage. Built for musicians working out a part,
+language learners drilling a phrase, and anyone memorising lyrics.
+
+Expo SDK 57 · React Native 0.86 · React 19 · TypeScript (strict)
+
+<img src="./assets/logo.svg" width="96" alt="LoopWave logo" />
+
+## Running it
+
+LoopWave uses native modules (Skia, Reanimated, gesture handler, expo-audio's
+background playback service), so it needs a **development build**. It will not run
+in Expo Go.
+
+```bash
+npm install
+npx expo prebuild --clean     # generates ios/ and android/
+npm run android               # or: npm run ios  (needs macOS)
+```
+
+After the first build, day-to-day work is just:
+
+```bash
+npm start
+```
+
+### Checks
+
+```bash
+npm test        # 133 gate tests, pure logic, no device needed
+npm run typecheck
+npm run doctor
+```
+
+## How the A-B loop actually works
+
+This is the part worth reading. Everything else is a music player.
+
+The naive implementation polls the playhead and seeks back when it passes B. That
+gives you a loop that is late by up to one poll interval, every single pass, and
+leaks a slice of post-B audio each time.
+
+LoopWave splits the problem in two:
+
+**`src/services/loop-engine/`** is a pure module. It imports nothing from React
+Native, the audio engine, or any store. Given a position, a region, a rate, and a
+clock reading, `evaluateLoop()` returns one of three actions: `seek`, `wait`, or
+`idle`. That is the entire decision surface, and it is covered by 45 unit tests
+including an event-driven playback simulation that asserts the loop never leaks
+audio past B when the seek lands inside the trigger lead.
+
+**`src/services/audio-engine/LoopController.ts`** holds the things a pure function
+cannot: a timer handle and an in-flight seek timestamp. It asks the engine what to
+do and does it.
+
+Four details make the boundary tight:
+
+- **A timer, not a poll.** `evaluateLoop` returns exactly how long the remaining
+  audio lasts at the current rate, so the controller wakes at the boundary rather
+  than discovering it late. The timer is re-armed on every state change that
+  affects the loop: play, pause, seek, rate change, marker edit, track change.
+- **A trigger lead.** The loop-back fires 60ms before B, because the seek has to
+  cross into native code. Trading an inaudible sliver of the loop tail for a clean
+  boundary is the right call for practice looping.
+- **Exact seeks.** `seekTo(target, 0, 0)` asks the platform for a sample-accurate
+  seek. An approximate seek snaps to the nearest keyframe, which on a compressed
+  file can be hundreds of milliseconds off and makes A drift audibly every pass.
+- **A seek guard.** A loop-back already in flight suppresses duplicates until the
+  new position is reported, so a slow seek cannot cause a seek storm. If the seek
+  is never reflected within 400ms it is presumed lost and reissued.
+
+Position is read synchronously. `expo-audio`'s `currentTime` is a JSI-backed
+property, so the loop decision is made against the live playhead rather than
+against a status event that is already up to 100ms stale.
+
+## Architecture
+
+Each service is self-contained, with its own contract, tests, and README where the
+constraints are non-obvious.
+
+```
+src/
+├── services/
+│   ├── loop-engine/       pure A-B timing logic + 45 tests
+│   ├── playback-queue/    pure shuffle/skip/repeat logic + 30 tests
+│   ├── audio-engine/      AudioEngine contract, expo-audio impl, LoopController,
+│   │                      and the AudioService singleton that owns playback
+│   ├── media-library/     platform-split scanning (see its README)
+│   ├── waveform/          WaveformProvider contract (see its README)
+│   └── storage/           AsyncStorage persistence wiring
+├── stores/                Zustand: library, playback, loops, playlists, settings,
+│                          onboarding, search
+├── components/            brand · ui · library · player · onboarding · feedback · list
+├── screens/               one directory per screen
+├── navigation/            root native-stack + bottom tabs
+├── hooks/                 useAudioPlayer, useLoopControls, useProgress, ...
+├── lib/                   pure utilities (fuzzy search, time, math, collections)
+└── theme/                 tokens, ThemeProvider, fonts
+```
+
+### Some decisions and why
+
+**expo-audio, not react-native-track-player.** RNTP v4 has no New Architecture
+support, and RN 0.86 has no legacy architecture left to fall back to. RNTP v5
+(`@rntp/player`) does support it and is excellent, but it is source-available under
+a **paid commercial licence**. `expo-audio` covers what this app needs, including
+background playback, lock-screen controls, 0.5–2x rate with pitch correction, and
+tolerance-controlled seeking. It sits behind the `AudioEngine` contract, so swapping
+it is one file.
+
+**Position is not in a Zustand store.** At ten updates a second it would re-render
+every subscriber in the app. It is published through a small external store that
+only the components drawing a playhead subscribe to (`useProgress`), and the
+resume point is committed to disk on a 5-second throttle, never per tick.
+
+**Own drag-to-reorder.** `react-native-draggable-flatlist` is the only maintained
+option and its Reanimated 4 / RN 0.86 support is unverified. The behaviour needed
+here is about a hundred lines (`components/list/ReorderableList.tsx`) and runs
+entirely on the UI thread.
+
+**No Moti.** Reanimated 4 does everything the animations here need directly, and
+one fewer dependency in the animation path is one fewer thing to break.
+
+**Colours live in exactly one file.** `src/theme/palette.json` is read by
+`tailwind.config.js` for `className` styling and by `src/theme/tokens.ts` for the
+places Tailwind cannot reach (Skia paints, gradients, navigation theme, status
+bar). A Tailwind class and a Skia paint cannot disagree about what "surface" means.
+
+**Brand assets are generated, not exported.** `scripts/generate-brand-assets.mjs`
+renders every icon from the same geometry the in-app `Logo` component draws, so the
+app icon cannot drift from the mark.
+
+```bash
+npm install --no-save sharp
+node scripts/generate-brand-assets.mjs
+```
+
+## Known limitations
+
+These are real, and deliberate rather than overlooked.
+
+**iOS cannot see your Music library.** iOS keeps it behind `MPMediaLibrary`, which
+no Expo module wraps; `expo-media-library` on iOS covers Photos and returns no audio
+at all. On iOS, LoopWave plays files you add to it: through the document picker, the
+Files app, AirDrop, or iTunes file sharing. Android reads the full device library
+through MediaStore with `READ_MEDIA_AUDIO`. Full iOS library access needs a native
+module; `MediaLibraryStrategy` is the seam it slots into. See
+[`src/services/media-library/README.md`](src/services/media-library/README.md).
+
+**The waveform is not real audio analysis.** No Expo module decodes a file to PCM,
+so peaks are generated deterministically from the track id. `isRealAnalysis` is
+`false` and says so. It is a stable, legible scaffold for the A and B markers, not a
+picture of the audio. Three routes to real peaks are written up in
+[`src/services/waveform/README.md`](src/services/waveform/README.md); each is one
+new class implementing `WaveformProvider`.
+
+**Artist and title come from filenames.** No Expo module reads embedded ID3 tags
+either. `metadata.ts` parses the naming conventions music files actually use, and
+album is inferred from the containing folder. Covered by tests; a native tag reader
+would slot in at `parseFilename`.
+
+**Crossfade is a stored setting, not yet an implemented effect.** The toggle
+persists and is read, but a single-player engine cannot overlap two tracks. It needs
+a second player instance and a gain ramp.
+
+## Tests
+
+133 gate tests. Deterministic, node environment, no React Native runtime, no device.
+Everything under test is deliberately free of RN imports, which is what keeps the
+suite fast enough to run on every commit.
+
+| Suite | Covers |
+|---|---|
+| `loop-engine` | region validation, marker nudging, loop-back decisions, seek guards, rate-scaled scheduling, simulated playback |
+| `playback-queue` | seeded shuffle, next/previous, repeat modes, end-of-track behaviour |
+| `media-library` | filename and path metadata parsing |
+| `waveform` | determinism, bounds, envelope shape |
+| `lib/library` | sorting and grouping |
+| `lib/utils` | fuzzy search scoring and ranking |
+
+## Accessibility
+
+Every control has a screen reader label, every icon-only button meets the 44pt
+minimum target (`IconButton` enforces it regardless of icon size), the scrubber and
+loop markers expose `accessibilityRole="adjustable"` with value text, list rows
+announce position and playing state, and the scan screen's live count is a polite
+live region. Text and surface colours are token-driven in both schemes.

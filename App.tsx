@@ -1,0 +1,87 @@
+import { useCallback, useEffect, useState } from 'react';
+import { View } from 'react-native';
+import { GestureHandlerRootView } from 'react-native-gesture-handler';
+import { SafeAreaProvider } from 'react-native-safe-area-context';
+import { StatusBar } from 'expo-status-bar';
+import * as SplashScreenModule from 'expo-splash-screen';
+
+import './global.css';
+
+import { RootNavigator } from './src/navigation/RootNavigator';
+import { SplashScreen } from './src/screens/splash/SplashScreen';
+import { ThemeProvider, useAppTheme } from './src/theme/ThemeProvider';
+import { useAppFonts } from './src/theme/useAppFonts';
+import { audioService } from './src/services/audio-engine';
+import { useLibraryStore } from './src/stores/useLibraryStore';
+import { useLoopStore } from './src/stores/useLoopStore';
+import { useOnboardingStore } from './src/stores/useOnboardingStore';
+import { usePlaybackStore } from './src/stores/usePlaybackStore';
+import { usePlaylistStore } from './src/stores/usePlaylistStore';
+import { useSettingsStore } from './src/stores/useSettingsStore';
+
+// Hold the native splash until the JS splash is ready to take over, so there is
+// no white flash between the two.
+void SplashScreenModule.preventAutoHideAsync();
+
+/**
+ * True once every persisted store has read from disk.
+ *
+ * The root navigator picks its initial route from onboarding and library state,
+ * so rendering it before rehydration finishes would send a returning user
+ * through onboarding again for a frame.
+ */
+function useStoresHydrated(): boolean {
+  const settings = useSettingsStore((state) => state.hasHydrated);
+  const onboarding = useOnboardingStore((state) => state.hasHydrated);
+  const library = useLibraryStore((state) => state.hasHydrated);
+  const loops = useLoopStore((state) => state.hasHydrated);
+  const playlists = usePlaylistStore((state) => state.hasHydrated);
+  const playback = usePlaybackStore((state) => state.hasHydrated);
+
+  return settings && onboarding && library && loops && playlists && playback;
+}
+
+function AppContent() {
+  const { name: themeName, colors } = useAppTheme();
+  const { fontsLoaded, fontError } = useAppFonts();
+  const hydrated = useStoresHydrated();
+
+  const [splashFinished, setSplashFinished] = useState(false);
+  const [nativeSplashHidden, setNativeSplashHidden] = useState(false);
+
+  // A missing font must not block the app; it falls back to the system face.
+  const fontsReady = fontsLoaded || fontError != null;
+  const ready = fontsReady && hydrated && splashFinished;
+
+  useEffect(() => {
+    if (nativeSplashHidden) return;
+    void SplashScreenModule.hideAsync().finally(() => setNativeSplashHidden(true));
+  }, [nativeSplashHidden]);
+
+  useEffect(() => {
+    if (!hydrated) return;
+    // Restores the last track, position, volume, and rate without playing.
+    void audioService.initialize();
+  }, [hydrated]);
+
+  const handleSplashFinish = useCallback(() => setSplashFinished(true), []);
+
+  return (
+    <View style={{ flex: 1, backgroundColor: colors.background }}>
+      <StatusBar style={themeName === 'dark' ? 'light' : 'dark'} />
+      {ready ? <RootNavigator /> : <SplashScreen onFinish={handleSplashFinish} />}
+    </View>
+  );
+}
+
+export default function App() {
+  return (
+    <GestureHandlerRootView style={{ flex: 1 }}>
+      <SafeAreaProvider>
+        <ThemeProvider>
+          <AppContent />
+        </ThemeProvider>
+      </SafeAreaProvider>
+    </GestureHandlerRootView>
+  );
+}

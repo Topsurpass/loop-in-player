@@ -1,0 +1,41 @@
+{
+	"$comment": "Single source of colour truth. Consumed by tailwind.config.js (CommonJS require) and by src/theme/tokens.ts (typed import) so Tailwind classes, Skia paints, and gradients can never drift apart. Never write a raw hex value anywhere else in the app.",
+	"brand": {
+		"violet": "#6C5CE7",
+		"violetSoft": "#8B7CF0",
+		"violetDeep": "#4A3FC4",
+		"teal": "#00E5C7",
+		"tealSoft": "#5CF0DC",
+		"tealDeep": "#00A38E"
+	},
+	"dark": {
+		"background": "#0B0E14",
+		"surface": "#151A24",
+		"surfaceElevated": "#1D2331",
+		"surfaceMuted": "#10151E",
+		"border": "#232A38",
+		"borderStrong": "#323B4D",
+		"textPrimary": "#F5F6FA",
+		"textSecondary": "#8B93A7",
+		"textTertiary": "#5D6579",
+		"danger": "#FF6B6B",
+		"warning": "#FFB86B",
+		"success": "#4ADE80",
+		"scrim": "#00000099"
+	},
+	"light": {
+		"background": "#F7F8FC",
+		"surface": "#FFFFFF",
+		"surfaceElevated": "#FFFFFF",
+		"surfaceMuted": "#EEF0F7",
+		"border": "#E1E5F0",
+		"borderStrong": "#C7CDDE",
+		"textPrimary": "#12151D",
+		"textSecondary": "#5D6579",
+		"textTertiary": "#8B93A7",
+		"danger": "#E14747",
+		"warning": "#C97A16",
+		"success": "#1F9D55",
+		"scrim": "#0B0E1466"
+	}
+}
