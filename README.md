@@ -48,7 +48,7 @@ LoopWave splits the problem in two:
 **`src/services/loop-engine/`** is a pure module. It imports nothing from React
 Native, the audio engine, or any store. Given a position, a region, a rate, and a
 clock reading, `evaluateLoop()` returns one of three actions: `seek`, `wait`, or
-`idle`. That is the entire decision surface, and it is covered by 45 unit tests
+`idle`. That is the entire decision surface, and it is covered by 48 unit tests
 including an event-driven playback simulation that asserts the loop never leaks
 audio past B when the seek lands inside the trigger lead.
 
@@ -84,7 +84,7 @@ constraints are non-obvious.
 ```
 src/
 ├── services/
-│   ├── loop-engine/       pure A-B timing logic + 45 tests
+│   ├── loop-engine/       pure A-B timing logic + 48 tests
 │   ├── playback-queue/    pure shuffle/skip/repeat logic + 30 tests
 │   ├── audio-engine/      AudioEngine contract, expo-audio impl, LoopController,
 │   │                      and the AudioService singleton that owns playback
