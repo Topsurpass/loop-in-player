@@ -163,6 +163,40 @@ npm install --no-save sharp
 node scripts/generate-brand-assets.mjs
 ```
 
+## Managing tracks
+
+Long press any track row, or use the overflow button on the player, to rename or
+delete it.
+
+**Rename never dead-ends.** Where the file can be renamed it is renamed, keeping
+the `Artist - Title` convention and the original extension. Where it cannot, the
+name is saved in LoopWave only and the sheet says so. That fallback earns its
+place beyond the platform limits: titles are parsed from filenames and are often
+wrong, and the override survives a rescan, which would otherwise re-derive the
+title and undo the correction.
+
+| Track source | Rename file | Delete |
+|---|---|---|
+| App sandbox (all iOS tracks, anything imported) | yes | yes |
+| Android device music (MediaStore) | no, library-only name | yes, system confirmation |
+| Web (`blob:` URLs) | no, library-only name | removed from library only |
+
+No Expo API can rename or move a MediaStore file; that needs
+`MANAGE_EXTERNAL_STORAGE`, which the Play Store restricts to file managers.
+Deleting goes through `MediaStore.createDeleteRequest`, so Android shows its own
+confirmation and LoopWave does not stack a second one in front of it.
+
+**The reference cascade is the hard part.** A sandbox track id is a hash of its
+filename, so renaming the file mints a new id, and every reference has to follow:
+saved loops, playlists, favourites, recently played, the name override, and the
+playback queue. Miss one and the user silently loses the loop they spent time
+setting, which is the worst thing this app could do. `hooks/useTrackActions.ts`
+performs the whole migration in one operation, and
+`src/stores/__tests__/trackCascade.test.ts` pins every reference moving together.
+
+Deleting the track that is currently playing advances to whatever slid into its
+place, or stops cleanly when the queue is now empty.
+
 ## Known limitations
 
 These are real, and deliberate rather than overlooked.

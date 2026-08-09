@@ -3,6 +3,7 @@ import * as MediaLibrary from 'expo-media-library/legacy';
 import type { Track } from '../../types';
 import type { MediaLibraryStrategy, PermissionState, ScanProgress } from './contract';
 import { UNKNOWN_ALBUM, albumFromPath, isSupportedAudioFile, parseFilename } from './metadata';
+import { makeMediaStoreTrackId } from './trackId';
 import { importPickedFiles } from './importFiles';
 
 /**
@@ -99,7 +100,7 @@ function toTrack(asset: MediaLibrary.Asset): Track | null {
   return {
     // MediaStore ids are stable for as long as the file exists, which is what
     // saved loops and playlists key off.
-    id: `android:${asset.id}`,
+    id: makeMediaStoreTrackId(asset.id),
     uri: asset.uri,
     title: parsed.title,
     artist: parsed.artist,

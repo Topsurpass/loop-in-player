@@ -9,6 +9,7 @@ import { Artwork } from '../../components/library/Artwork';
 import { RecentTrackCard } from '../../components/library/RecentTrackCard';
 import { SearchBar } from '../../components/library/SearchBar';
 import { SectionHeader } from '../../components/library/SectionHeader';
+import { TrackActionsSheet } from '../../components/library/TrackActionsSheet';
 import { TrackListItem } from '../../components/library/TrackListItem';
 import { EmptyState } from '../../components/feedback/EmptyState';
 import { NoMusicIllustration, NoResultsIllustration } from '../../components/onboarding/Illustrations';
@@ -80,6 +81,7 @@ export function HomeScreen() {
   const [section, setSection] = useState<LibrarySection>('songs');
   const [query, setQuery] = useState('');
   const [sortSheetOpen, setSortSheetOpen] = useState(false);
+  const [actionsTrack, setActionsTrack] = useState<Track | null>(null);
 
   const baseTracks = section === 'favourites' ? favourites : sortedTracks;
 
@@ -120,6 +122,7 @@ export function HomeScreen() {
         hasSavedLoop={savedLoops[item.id] != null}
         onPress={handlePlay}
         onToggleFavourite={handleToggleFavourite}
+        onLongPress={setActionsTrack}
       />
     ),
     [currentTrackId, favouriteIds, handlePlay, handleToggleFavourite, savedLoops, visibleTracks.length],
@@ -306,6 +309,8 @@ export function HomeScreen() {
           )
         }
       />
+
+      <TrackActionsSheet track={actionsTrack} onClose={() => setActionsTrack(null)} />
 
       <BottomSheet
         visible={sortSheetOpen}

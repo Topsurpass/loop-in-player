@@ -2,7 +2,7 @@ import * as DocumentPicker from 'expo-document-picker';
 
 import type { Track } from '../../types';
 import type { MediaLibraryStrategy, PermissionState, ScanProgress } from './contract';
-import { hashToId } from '../../lib/utils/hash';
+import { makeEphemeralTrackId } from './trackId';
 import { UNKNOWN_ALBUM, isSupportedAudioFile, parseFilename } from './metadata';
 import { probeDuration } from './durationProbe';
 
@@ -68,7 +68,7 @@ export class WebMediaLibraryStrategy implements MediaLibraryStrategy {
           // Keyed on name and size rather than the object URL, which is
           // regenerated every session. This way a saved loop still matches when
           // the user re-picks the same file tomorrow.
-          id: `web:${hashToId(`${asset.name}:${asset.size ?? 0}`)}`,
+          id: makeEphemeralTrackId(asset.name, asset.size ?? 0),
           uri: asset.uri,
           title: parsed.title,
           artist: parsed.artist,

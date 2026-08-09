@@ -13,6 +13,8 @@ export interface TrackListItemProps {
   track: Track;
   onPress: (track: Track) => void;
   onToggleFavourite?: (track: Track) => void;
+  /** Long press opens the rename / delete sheet. */
+  onLongPress?: (track: Track) => void;
   isPlaying?: boolean;
   isFavourite?: boolean;
   /** Shows the loop badge for tracks with a saved A-B region. */
@@ -38,6 +40,7 @@ export const TrackListItem = memo(function TrackListItem({
   track,
   onPress,
   onToggleFavourite,
+  onLongPress,
   isPlaying = false,
   isFavourite = false,
   hasSavedLoop = false,
@@ -55,8 +58,11 @@ export const TrackListItem = memo(function TrackListItem({
       <Pressable
         accessibilityRole="button"
         accessibilityLabel={`${track.title} by ${track.artist}${loopLabel}${stateLabel}${positionLabel}`}
-        accessibilityHint="Plays this track"
+        accessibilityHint={
+          onLongPress ? 'Plays this track. Long press to rename or delete it.' : 'Plays this track'
+        }
         onPress={() => onPress(track)}
+        onLongPress={onLongPress ? () => onLongPress(track) : undefined}
         style={({ pressed }) => ({ opacity: pressed ? 0.7 : 1 })}
         className="flex-1 flex-row items-center"
       >

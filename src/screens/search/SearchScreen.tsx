@@ -5,6 +5,7 @@ import { Clock, X } from 'lucide-react-native';
 
 import type { Track } from '../../types';
 import { SearchBar } from '../../components/library/SearchBar';
+import { TrackActionsSheet } from '../../components/library/TrackActionsSheet';
 import { TrackListItem } from '../../components/library/TrackListItem';
 import { EmptyState } from '../../components/feedback/EmptyState';
 import { NoResultsIllustration } from '../../components/onboarding/Illustrations';
@@ -40,6 +41,7 @@ export function SearchScreen() {
   const recentQueries = useSearchStore((state) => state.recentQueries);
 
   const [query, setQuery] = useState('');
+  const [actionsTrack, setActionsTrack] = useState<Track | null>(null);
   const trimmed = query.trim();
 
   const results = useMemo(() => {
@@ -152,6 +154,7 @@ export function SearchScreen() {
               isFavourite={favouriteIds.includes(item.id)}
               hasSavedLoop={savedLoops[item.id] != null}
               onPress={handlePlay}
+              onLongPress={setActionsTrack}
             />
           )}
           ListEmptyComponent={
@@ -165,6 +168,8 @@ export function SearchScreen() {
           }
         />
       )}
+
+      <TrackActionsSheet track={actionsTrack} onClose={() => setActionsTrack(null)} />
     </Screen>
   );
 }

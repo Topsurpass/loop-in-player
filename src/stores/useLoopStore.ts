@@ -31,6 +31,13 @@ interface LoopState extends HydrationSlice {
   saveCurrent: (trackId: TrackId, duration: number, label?: string) => boolean;
   removeSaved: (trackId: TrackId) => void;
   clearAllSaved: () => void;
+  /**
+   * Re-key a saved loop after its track's file was renamed.
+   *
+   * Losing a saved loop because the user tidied up a filename would be the
+   * worst possible bug in this app, so the rename carries it across.
+   */
+  migrateSaved: (fromId: TrackId, toId: TrackId) => void;
 }
 
 /**
@@ -116,6 +123,17 @@ export const useLoopStore = create<LoopState>()(
         }),
 
       clearAllSaved: () => set({ savedLoops: {} }),
+
+      migrateSaved: (fromId, toId) =>
+        set((state) => {
+          const existing = state.savedLoops[fromId];
+          if (!existing) return {};
+          const { [fromId]: _moved, ...rest } = state.savedLoops;
+          return {
+            savedLoops: { ...rest, [toId]: { ...existing, trackId: toId } },
+            activeTrackId: state.activeTrackId === fromId ? toId : state.activeTrackId,
+          };
+        }),
     }),
     persistConfig<LoopState, Pick<LoopState, 'savedLoops'>>(StorageKeys.loops, (state) => ({
       // Only the saved library persists. The working pair and the toggle are

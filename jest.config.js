@@ -8,6 +8,13 @@
 module.exports = {
   testEnvironment: 'node',
   roots: ['<rootDir>/src'],
+  // The store cascade tests exercise real Zustand stores, which reach for
+  // AsyncStorage through the persist middleware. The package ships an in-memory
+  // mock for exactly this.
+  moduleNameMapper: {
+    '^@react-native-async-storage/async-storage$':
+      '<rootDir>/node_modules/@react-native-async-storage/async-storage/jest/async-storage-mock.js',
+  },
   testMatch: ['**/__tests__/**/*.test.ts'],
   transform: {
     '^.+\\.ts$': [

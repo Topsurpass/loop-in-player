@@ -1,9 +1,10 @@
-import { useCallback, useMemo } from 'react';
+import { useCallback, useMemo, useState } from 'react';
 import { FlatList } from 'react-native';
 import { useRoute, type RouteProp } from '@react-navigation/native';
 import { Play } from 'lucide-react-native';
 
 import type { Track } from '../../types';
+import { TrackActionsSheet } from '../../components/library/TrackActionsSheet';
 import { TrackListItem } from '../../components/library/TrackListItem';
 import { EmptyState } from '../../components/feedback/EmptyState';
 import { NoMusicIllustration } from '../../components/onboarding/Illustrations';
@@ -34,6 +35,7 @@ export function CollectionScreen() {
   const favourites = useFavouriteTracks();
   const favouriteIds = useLibraryStore((state) => state.favouriteIds);
   const savedLoops = useLoopStore((state) => state.savedLoops);
+  const [actionsTrack, setActionsTrack] = useState<Track | null>(null);
 
   const tracks = useMemo(() => {
     if (kind === 'favourites') return favourites;
@@ -98,6 +100,7 @@ export function CollectionScreen() {
             hasSavedLoop={savedLoops[item.id] != null}
             onPress={handlePlay}
             onToggleFavourite={handleToggleFavourite}
+            onLongPress={setActionsTrack}
           />
         )}
         ListEmptyComponent={
@@ -112,6 +115,8 @@ export function CollectionScreen() {
           />
         }
       />
+
+      <TrackActionsSheet track={actionsTrack} onClose={() => setActionsTrack(null)} />
     </Screen>
   );
 }

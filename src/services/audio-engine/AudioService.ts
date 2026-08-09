@@ -11,6 +11,8 @@ import {
   reshuffle,
   resolveNextIndex,
   resolvePreviousAction,
+  removeTrackFromQueue,
+  replaceTrackIdInQueue,
   resolveTrackEndedAction,
 } from '../playback-queue';
 import type { AudioEngine, EngineStatus, NowPlayingMetadata } from './contract';
@@ -392,6 +394,47 @@ class AudioService {
     await this.engine.seekTo(start, { exact: true });
     this.publishProgress(start, this.engine.getDuration());
     this.engine.play();
+    this.loopController.sync();
+  }
+
+  // ------------------------------------------------------------ library edits
+
+  /**
+   * Drop a deleted track from the transport.
+   *
+   * If it was the one playing, whatever slid into its place starts instead, or
+   * playback stops when the queue is now empty. Leaving a deleted track loaded
+   * would give the user a player pointing at a file that no longer exists.
+   */
+  async forgetTrack(trackId: TrackId): Promise<void> {
+    const playback = usePlaybackStore.getState();
+    const { queue, removedCurrent } = removeTrackFromQueue(playback.queue, trackId);
+    const sourceIds = playback.sourceIds.filter((id) => id !== trackId);
+
+    playback.setQueue(queue, sourceIds);
+
+    if (!removedCurrent) return;
+
+    if (queue.order.length === 0) {
+      this.engine.pause();
+      this.loopController.stop();
+      useLoopStore.getState().hydrateForTrack(null);
+      playback.setCurrentTrackId(null);
+      playback.resetTransport();
+      this.publishProgress(0, 0);
+      return;
+    }
+
+    await this.loadCurrentAndPlay();
+  }
+
+  /** Follow a track whose id changed because its file was renamed. */
+  replaceTrackId(fromId: TrackId, toId: TrackId): void {
+    const playback = usePlaybackStore.getState();
+    playback.setQueue(
+      replaceTrackIdInQueue(playback.queue, fromId, toId),
+      playback.sourceIds.map((id) => (id === fromId ? toId : id)),
+    );
     this.loopController.sync();
   }
 

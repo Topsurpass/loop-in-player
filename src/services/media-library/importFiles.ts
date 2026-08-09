@@ -2,7 +2,7 @@ import * as DocumentPicker from 'expo-document-picker';
 import { Directory, File, Paths } from 'expo-file-system';
 
 import type { Track } from '../../types';
-import { hashToId } from '../../lib/utils/hash';
+import { makeSandboxTrackId } from './trackId';
 import { albumFromPath, getExtension, isSupportedAudioFile, parseFilename } from './metadata';
 import { probeDuration } from './durationProbe';
 
@@ -55,7 +55,7 @@ export async function toSandboxTrack(file: File): Promise<Track | null> {
   if (duration <= 0) return null;
 
   return {
-    id: `local:${hashToId(file.name)}`,
+    id: makeSandboxTrackId(file.name),
     uri: file.uri,
     title: parsed.title,
     artist: parsed.artist,

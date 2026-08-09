@@ -16,6 +16,10 @@ interface PlaylistState extends HydrationSlice {
   removeTrack: (id: string, trackId: TrackId) => void;
   reorderTracks: (id: string, fromIndex: number, toIndex: number) => void;
   getById: (id: string) => Playlist | undefined;
+  /** Drop a deleted track from every playlist that referenced it. */
+  purgeTrack: (trackId: TrackId) => void;
+  /** Re-key a track across every playlist after a file rename. */
+  migrateTrackId: (fromId: TrackId, toId: TrackId) => void;
 }
 
 /** Ids are time plus name derived, which is collision safe at human input rates. */
@@ -97,6 +101,32 @@ export const usePlaylistStore = create<PlaylistState>()(
         })),
 
       getById: (id) => get().playlists.find((playlist) => playlist.id === id),
+
+      purgeTrack: (trackId) =>
+        set((state) => ({
+          playlists: state.playlists.map((playlist) =>
+            playlist.trackIds.includes(trackId)
+              ? {
+                  ...playlist,
+                  trackIds: playlist.trackIds.filter((id) => id !== trackId),
+                  updatedAt: Date.now(),
+                }
+              : playlist,
+          ),
+        })),
+
+      migrateTrackId: (fromId, toId) =>
+        set((state) => ({
+          playlists: state.playlists.map((playlist) =>
+            playlist.trackIds.includes(fromId)
+              ? {
+                  ...playlist,
+                  trackIds: playlist.trackIds.map((id) => (id === fromId ? toId : id)),
+                  updatedAt: Date.now(),
+                }
+              : playlist,
+          ),
+        })),
     }),
     persistConfig<PlaylistState, Pick<PlaylistState, 'playlists'>>(
       StorageKeys.playlists,

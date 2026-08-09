@@ -150,3 +150,52 @@ export function nextRepeatMode(mode: RepeatMode): RepeatMode {
   if (mode === 'queue') return 'track';
   return 'off';
 }
+
+/**
+ * Drop every occurrence of a track from the queue.
+ *
+ * Deleting a track has to leave the transport in a sane state, and the awkward
+ * part is the cursor: removing something before the current track shifts it,
+ * removing the current track itself means whatever followed slides into its
+ * place, and removing the last remaining track empties the queue.
+ *
+ * `removedCurrent` tells the caller whether the track being played is the one
+ * that just disappeared, which is the signal to load whatever is now at the
+ * cursor rather than carrying on with a track that no longer exists.
+ */
+export function removeTrackFromQueue(
+  state: QueueState,
+  trackId: TrackId,
+): { queue: QueueState; removedCurrent: boolean } {
+  const removedCurrent = state.order[state.index] === trackId;
+  const order = state.order.filter((id) => id !== trackId);
+
+  if (order.length === 0) {
+    return { queue: EMPTY_QUEUE, removedCurrent };
+  }
+
+  // Count how many removed entries sat before the cursor and shift it back by
+  // that much, so a track earlier in the queue vanishing does not skip a song.
+  const removedBefore = state.order
+    .slice(0, state.index)
+    .filter((id) => id === trackId).length;
+
+  const index = clampIndex(state.index - removedBefore, order.length);
+  return { queue: { order, index }, removedCurrent };
+}
+
+/** Rewrite one track id to another, keeping the cursor where it is. */
+export function replaceTrackIdInQueue(
+  state: QueueState,
+  fromId: TrackId,
+  toId: TrackId,
+): QueueState {
+  if (!state.order.includes(fromId)) return state;
+  return { order: state.order.map((id) => (id === fromId ? toId : id)), index: state.index };
+}
+
+function clampIndex(index: number, length: number): number {
+  if (index < 0) return 0;
+  if (index > length - 1) return length - 1;
+  return index;
+}

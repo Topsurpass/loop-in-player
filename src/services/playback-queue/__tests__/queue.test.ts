@@ -7,6 +7,8 @@ import {
   reshuffle,
   resolveNextIndex,
   resolvePreviousAction,
+  removeTrackFromQueue,
+  replaceTrackIdInQueue,
   resolveTrackEndedAction,
   shuffleOrder,
   type QueueState,
@@ -178,5 +180,69 @@ describe('nextRepeatMode', () => {
     expect(nextRepeatMode('off')).toBe('queue');
     expect(nextRepeatMode('queue')).toBe('track');
     expect(nextRepeatMode('track')).toBe('off');
+  });
+});
+
+describe('removeTrackFromQueue', () => {
+  it('keeps the cursor on the same track when an earlier one is removed', () => {
+    const { queue, removedCurrent } = removeTrackFromQueue({ order: ids, index: 3 }, 'b');
+    expect(queue.order).toEqual(['a', 'c', 'd', 'e']);
+    expect(currentTrackId(queue)).toBe('d');
+    expect(removedCurrent).toBe(false);
+  });
+
+  it('leaves the cursor alone when a later track is removed', () => {
+    const { queue } = removeTrackFromQueue({ order: ids, index: 1 }, 'e');
+    expect(currentTrackId(queue)).toBe('b');
+  });
+
+  it('reports when the removed track was the one playing', () => {
+    const { queue, removedCurrent } = removeTrackFromQueue({ order: ids, index: 2 }, 'c');
+    expect(removedCurrent).toBe(true);
+    // Whatever followed slides into the cursor.
+    expect(currentTrackId(queue)).toBe('d');
+  });
+
+  it('steps back when the last track in the queue is the one removed', () => {
+    const { queue, removedCurrent } = removeTrackFromQueue({ order: ids, index: 4 }, 'e');
+    expect(removedCurrent).toBe(true);
+    expect(currentTrackId(queue)).toBe('d');
+  });
+
+  it('empties the queue when the only track goes', () => {
+    const { queue, removedCurrent } = removeTrackFromQueue({ order: ['a'], index: 0 }, 'a');
+    expect(queue).toEqual(EMPTY_QUEUE);
+    expect(removedCurrent).toBe(true);
+  });
+
+  it('removes every occurrence and shifts the cursor by all of them', () => {
+    const repeated: QueueState = { order: ['x', 'a', 'x', 'b'], index: 3 };
+    const { queue } = removeTrackFromQueue(repeated, 'x');
+    expect(queue.order).toEqual(['a', 'b']);
+    expect(currentTrackId(queue)).toBe('b');
+  });
+
+  it('is a no-op for a track that is not queued', () => {
+    const { queue, removedCurrent } = removeTrackFromQueue({ order: ids, index: 2 }, 'zz');
+    expect(queue.order).toEqual(ids);
+    expect(queue.index).toBe(2);
+    expect(removedCurrent).toBe(false);
+  });
+
+  it('handles an empty queue', () => {
+    expect(removeTrackFromQueue(EMPTY_QUEUE, 'a').queue).toEqual(EMPTY_QUEUE);
+  });
+});
+
+describe('replaceTrackIdInQueue', () => {
+  it('rewrites the id and keeps the cursor', () => {
+    const next = replaceTrackIdInQueue({ order: ids, index: 2 }, 'c', 'c2');
+    expect(next.order).toEqual(['a', 'b', 'c2', 'd', 'e']);
+    expect(currentTrackId(next)).toBe('c2');
+  });
+
+  it('returns the queue untouched when the id is absent', () => {
+    const original: QueueState = { order: ids, index: 1 };
+    expect(replaceTrackIdInQueue(original, 'zz', 'yy')).toBe(original);
   });
 });

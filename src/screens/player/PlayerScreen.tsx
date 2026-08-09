@@ -3,9 +3,10 @@ import { ScrollView, View, useWindowDimensions } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useKeepAwake } from 'expo-keep-awake';
-import { ChevronDown, Heart, ListPlus, Moon, Plus } from 'lucide-react-native';
+import { ChevronDown, Heart, ListPlus, MoreHorizontal, Moon, Plus } from 'lucide-react-native';
 
 import { Artwork } from '../../components/library/Artwork';
+import { TrackActionsSheet } from '../../components/library/TrackActionsSheet';
 import { LoopPanel } from '../../components/player/LoopPanel';
 import { PlayerControls } from '../../components/player/PlayerControls';
 import { PlayerTransport } from '../../components/player/PlayerTransport';
@@ -52,6 +53,7 @@ export function PlayerScreen() {
 
   const [sleepSheetOpen, setSleepSheetOpen] = useState(false);
   const [playlistSheetOpen, setPlaylistSheetOpen] = useState(false);
+  const [actionsOpen, setActionsOpen] = useState(false);
 
   // Practising means watching the screen without touching it, so the player can
   // hold the screen on when the user asks it to.
@@ -155,6 +157,13 @@ export function PlayerScreen() {
             >
               <ListPlus size={22} color={colors.textSecondary} />
             </IconButton>
+
+            <IconButton
+              accessibilityLabel="Rename or delete this track"
+              onPress={() => setActionsOpen(true)}
+            >
+              <MoreHorizontal size={22} color={colors.textSecondary} />
+            </IconButton>
           </View>
 
           <PlayerTransport
@@ -192,6 +201,11 @@ export function PlayerScreen() {
           ) : null}
         </ScrollView>
       </Screen>
+
+      <TrackActionsSheet
+        track={actionsOpen ? track : null}
+        onClose={() => setActionsOpen(false)}
+      />
 
       <BottomSheet
         visible={sleepSheetOpen}
