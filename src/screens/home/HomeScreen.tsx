@@ -34,6 +34,9 @@ import { radii, spacing } from '../../theme/tokens';
 import { useThemeColors } from '../../theme/ThemeProvider';
 import type { RootStackParamList } from '../../navigation/types';
 
+/** Width of a Recently Played card. Fixed so the row stays a tidy grid. */
+const RECENT_CARD_WIDTH = 116;
+
 type LibrarySection = 'songs' | 'albums' | 'artists' | 'favourites';
 
 const SECTIONS: { key: LibrarySection; label: string }[] = [
@@ -168,9 +171,25 @@ export function HomeScreen() {
                 accessibilityRole="button"
                 accessibilityLabel={`Play ${track.title} by ${track.artist}`}
                 onPress={() => handlePlay(track)}
-                style={({ pressed }) => ({ opacity: pressed ? 0.75 : 1, width: 116 })}
+                /*
+                 * A bare `width` is not enough inside a flex row. A flex item
+                 * defaults to `min-width: auto`, so a long single-line title
+                 * stretched the card past its width and pushed the next one
+                 * along with it. Pinning basis and shrink, and clipping the
+                 * overflow, keeps every card the same size and lets the title
+                 * ellipsise instead.
+                 */
+                style={({ pressed }) => ({
+                  opacity: pressed ? 0.75 : 1,
+                  width: RECENT_CARD_WIDTH,
+                  flexGrow: 0,
+                  flexShrink: 0,
+                  flexBasis: RECENT_CARD_WIDTH,
+                  minWidth: 0,
+                  overflow: 'hidden',
+                })}
               >
-                <Artwork track={track} size={116} radius={radii.lg} />
+                <Artwork track={track} size={RECENT_CARD_WIDTH} radius={radii.lg} />
                 <Text variant="small" numberOfLines={1} className="text-content mt-2">
                   {track.title}
                 </Text>

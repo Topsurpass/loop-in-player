@@ -1,4 +1,3 @@
-import { View } from 'react-native';
 import { Image } from 'expo-image';
 import { LinearGradient } from 'expo-linear-gradient';
 
@@ -41,6 +40,7 @@ export function Artwork({ track, size, radius = radii.md, decorative = true }: A
   }
 
   const [from, to] = gradientForTrack(track.id);
+  const initialsFontSize = Math.max(12, Math.round(size * 0.3));
 
   return (
     <LinearGradient
@@ -58,15 +58,22 @@ export function Artwork({ track, size, radius = radii.md, decorative = true }: A
     >
       {/* Initials only earn their place once the tile is big enough to read them. */}
       {size >= 40 ? (
-        <View>
-          <Text
-            variant="subtitle"
-            className="text-white"
-            style={{ fontSize: Math.max(12, size * 0.3), opacity: 0.92 }}
-          >
-            {initialsForTitle(track.title)}
-          </Text>
-        </View>
+        <Text
+          variant="subtitle"
+          numberOfLines={1}
+          className="text-white"
+          // `lineHeight` has to scale with `fontSize`. The variant ships a fixed
+          // 23, so overriding only the size left a 96pt glyph in a 23pt line box
+          // on the player artwork and clipped the initials top and bottom.
+          style={{
+            fontSize: initialsFontSize,
+            lineHeight: Math.round(initialsFontSize * 1.2),
+            textAlign: 'center',
+            opacity: 0.92,
+          }}
+        >
+          {initialsForTitle(track.title)}
+        </Text>
       ) : null}
     </LinearGradient>
   );
