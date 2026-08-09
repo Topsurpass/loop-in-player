@@ -30,6 +30,14 @@ export interface LoopControllerInput {
   region: LoopRegion | null;
   enabled: boolean;
   rate: number;
+  /**
+   * Override for the engine's default trigger lead.
+   *
+   * The audio service widens this while the app is backgrounded, where the loop
+   * is driven by 100ms status events rather than by a precisely scheduled timer
+   * and so needs more margin before B.
+   */
+  triggerLeadSeconds?: number;
 }
 
 /**
@@ -91,7 +99,7 @@ export class LoopController {
   private evaluate = (): void => {
     if (!this.running) return;
 
-    const { region, enabled, rate } = this.readInput();
+    const { region, enabled, rate, triggerLeadSeconds } = this.readInput();
 
     const action = evaluateLoop({
       position: this.engine.getPosition(),
@@ -101,6 +109,7 @@ export class LoopController {
       rate,
       now: monotonicNow(),
       seekIssuedAt: this.seekIssuedAt,
+      triggerLeadSeconds,
     });
 
     switch (action.kind) {

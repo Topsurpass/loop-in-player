@@ -49,8 +49,13 @@ class LaggingEngine implements AudioEngine {
   release(): void {}
 }
 
-function createController(engine: AudioEngine, enabled = true) {
-  return new LoopController(engine, () => ({ region: REGION, enabled, rate: 1 }));
+function createController(engine: AudioEngine, enabled = true, triggerLeadSeconds?: number) {
+  return new LoopController(engine, () => ({
+    region: REGION,
+    enabled,
+    rate: 1,
+    triggerLeadSeconds,
+  }));
 }
 
 describe('LoopController', () => {
@@ -147,6 +152,50 @@ describe('LoopController', () => {
     controller.stop();
     await jest.advanceTimersByTimeAsync(5000);
     expect(engine.seeks).toHaveLength(seeksAtStop);
+  });
+
+  /**
+   * The backgrounded case.
+   *
+   * React Native stops dispatching JS timers once the app leaves the foreground,
+   * so a loop that only ever fires from `setTimeout` silently stops looping and
+   * playback runs past B with the screen off. The audio service therefore also
+   * calls `sync()` from the engine's native status events, which keep arriving.
+   *
+   * No timer is advanced anywhere in this test: every loop-back below is driven
+   * purely by external `sync()` calls, exactly as a status event would.
+   */
+  it('still loops when driven only by status events, with no timer ever firing', () => {
+    engine.position = TRIGGER;
+    controller.sync();
+    expect(engine.seeks).toEqual([REGION.start]);
+
+    // The seek lands, reported by the next status event.
+    engine.position = REGION.start;
+    controller.sync();
+    expect(engine.seeks).toHaveLength(1);
+
+    // Audio plays back round to B; the next event has to loop it again.
+    engine.position = TRIGGER;
+    controller.sync();
+    expect(engine.seeks).toEqual([REGION.start, REGION.start]);
+  });
+
+  it('uses a widened trigger lead when one is supplied', () => {
+    // 0.1s short of B: inside the default 0.06 lead, so it must not fire yet.
+    const justBeforeDefaultTrigger = REGION.end - 0.1;
+
+    engine.position = justBeforeDefaultTrigger;
+    controller.sync();
+    expect(engine.seeks).toHaveLength(0);
+
+    // The same position with the background lead is past the trigger.
+    controller.stop();
+    const widened = new LaggingEngine();
+    widened.position = justBeforeDefaultTrigger;
+    controller = createController(widened, true, 0.18);
+    controller.sync();
+    expect(widened.seeks).toEqual([REGION.start]);
   });
 
   it('keeps the wakeup rate sane while a seek is landing', async () => {

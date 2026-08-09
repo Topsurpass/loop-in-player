@@ -1,3 +1,5 @@
+import { AppState, type AppStateStatus } from 'react-native';
+
 import type { RepeatMode, Track, TrackId } from '../../types';
 import { useLibraryStore } from '../../stores/useLibraryStore';
 import { useLoopStore } from '../../stores/useLoopStore';
@@ -17,6 +19,17 @@ import { LoopController } from './LoopController';
 
 /** How often the resume point is written to storage while playing. */
 const RESUME_COMMIT_INTERVAL_MS = 5000;
+
+/**
+ * Trigger lead used while the app is backgrounded.
+ *
+ * In the foreground the loop-back is scheduled by a timer aimed at the
+ * boundary, so 60ms of lead is plenty. Backgrounded, React Native stops
+ * dispatching JS timers and the loop is driven by the engine's 100ms status
+ * events instead, so the lead has to cover a whole event interval or the
+ * playhead sails past B before anything notices.
+ */
+const BACKGROUND_TRIGGER_LEAD_SECONDS = 0.18;
 
 export interface ProgressSnapshot {
   position: number;
@@ -55,6 +68,9 @@ class AudioService {
   private lastResumeCommitAt = 0;
   private sleepTimer: ReturnType<typeof setTimeout> | null = null;
   private unsubscribeStatus: (() => void) | null = null;
+  private appStateSubscription: { remove: () => void } | null = null;
+  /** False while the app is backgrounded, which widens the loop trigger lead. */
+  private appIsActive = true;
 
   constructor() {
     this.loopController = new LoopController(this.engine, () => this.readLoopInput());
@@ -73,6 +89,9 @@ class AudioService {
   private async doInitialize(): Promise<void> {
     await this.engine.initialize();
     this.unsubscribeStatus = this.engine.onStatus(this.handleStatus);
+
+    this.appIsActive = AppState.currentState === 'active';
+    this.appStateSubscription = AppState.addEventListener('change', this.handleAppStateChange);
 
     const playback = usePlaybackStore.getState();
     this.engine.setVolume(playback.volume);
@@ -98,7 +117,18 @@ class AudioService {
     }
   }
 
+  /**
+   * Track foreground state so the loop can widen its margin in the background,
+   * and re-arm the precise timer the moment the app comes back.
+   */
+  private handleAppStateChange = (state: AppStateStatus): void => {
+    this.appIsActive = state === 'active';
+    this.loopController.sync();
+  };
+
   release(): void {
+    this.appStateSubscription?.remove();
+    this.appStateSubscription = null;
     this.loopController.stop();
     this.clearSleepTimer();
     this.unsubscribeStatus?.();
@@ -132,6 +162,7 @@ class AudioService {
       region: belongsToCurrentTrack ? normalizeRegion(loop.a, loop.b, duration) : null,
       enabled: loop.enabled && belongsToCurrentTrack,
       rate: playback.rate,
+      triggerLeadSeconds: this.appIsActive ? undefined : BACKGROUND_TRIGGER_LEAD_SECONDS,
     };
   }
 
@@ -148,6 +179,20 @@ class AudioService {
 
     this.publishProgress(status.position, status.duration);
     this.maybeCommitResumePosition(status.position, status.isPlaying);
+
+    /*
+     * Drive the loop from these events, not only from the controller's timer.
+     *
+     * React Native stops dispatching JS timers once the app is backgrounded, so
+     * a loop scheduled with setTimeout simply never fires and playback runs
+     * straight past B with the screen off. These status updates come from the
+     * native player, so they keep arriving for as long as audio is playing, and
+     * re-evaluating here is what makes the loop survive backgrounding.
+     *
+     * In the foreground both paths are live: the timer still lands the seek at
+     * the boundary, and this is a cheap safety net that only reads a few values.
+     */
+    if (status.isPlaying) this.loopController.sync();
 
     if (status.didJustFinish) this.handleTrackEnded();
   };
