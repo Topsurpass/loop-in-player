@@ -19,6 +19,7 @@ import { Text } from '../../components/ui/Text';
 import { NoMusicIllustration } from '../../components/onboarding/Illustrations';
 import { useAudioPlayer } from '../../hooks/useAudioPlayer';
 import { useLoopControls } from '../../hooks/useLoopControls';
+import { useShareLoop } from '../../hooks/useShareLoop';
 import { useSleepTimer, SLEEP_TIMER_PRESETS } from '../../hooks/useSleepTimer';
 import { useWaveform } from '../../hooks/useWaveform';
 import { useLibraryStore } from '../../stores/useLibraryStore';
@@ -43,6 +44,8 @@ export function PlayerScreen() {
   const player = useAudioPlayer();
   const loop = useLoopControls();
   const sleepTimer = useSleepTimer();
+  const shareLoop = useShareLoop();
+  const [shareMessage, setShareMessage] = useState<string | null>(null);
 
   const track = player.currentTrack;
   const peaks = useWaveform(track);
@@ -65,6 +68,15 @@ export function PlayerScreen() {
   const knownDuration = player.duration > 0 ? player.duration : (track?.duration ?? 0);
 
   const handleSeek = useCallback((seconds: number) => void player.seekTo(seconds), [player]);
+
+  const handleShareLoop = useCallback(() => {
+    if (!track || !loop.region) return;
+    setShareMessage(null);
+    void shareLoop.share(track, loop.region).then((outcome) => {
+      if (outcome.status === 'failed') setShareMessage(outcome.message);
+      else if (outcome.status === 'downloaded') setShareMessage('Clip downloaded.');
+    });
+  }, [track, loop.region, shareLoop]);
 
   const artSize = Math.min(width - spacing.gutter * 2, 320);
   const gradient = useMemo(
@@ -187,12 +199,23 @@ export function PlayerScreen() {
           />
 
           <View className="mt-6">
-            <LoopPanel loop={loop} disabled={knownDuration <= 0} />
+            <LoopPanel
+              loop={loop}
+              disabled={knownDuration <= 0}
+              onShare={handleShareLoop}
+              sharing={shareLoop.busy}
+            />
           </View>
 
           <View className="mt-6">
             <SpeedControl rate={player.rate} onChange={player.setRate} />
           </View>
+
+          {shareMessage ? (
+            <Text variant="small" className="text-content-tertiary mt-3 text-center">
+              {shareMessage}
+            </Text>
+          ) : null}
 
           {sleepTimer.isArmed ? (
             <Text variant="small" className="text-accent mt-5 text-center">

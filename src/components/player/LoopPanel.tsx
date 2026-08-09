@@ -1,5 +1,13 @@
 import { Pressable, View } from 'react-native';
-import { Bookmark, BookmarkCheck, ChevronLeft, ChevronRight, Repeat, X } from 'lucide-react-native';
+import {
+  Bookmark,
+  BookmarkCheck,
+  ChevronLeft,
+  ChevronRight,
+  Repeat,
+  Share2,
+  X,
+} from 'lucide-react-native';
 
 import type { LoopMarker } from '../../types';
 import type { LoopControlsApi } from '../../hooks/useLoopControls';
@@ -15,6 +23,10 @@ export interface LoopPanelProps {
   loop: LoopControlsApi;
   /** Disabled until a track is loaded and its duration is known. */
   disabled?: boolean;
+  /** Export the region as an audio clip and open the share sheet. */
+  onShare?: () => void;
+  /** True while the clip is being decoded and encoded. */
+  sharing?: boolean;
 }
 
 const VALIDATION_HINTS: Record<string, string> = {
@@ -30,7 +42,7 @@ const VALIDATION_HINTS: Record<string, string> = {
  * and toggling the loop, are the largest targets, and the fiddly work (nudging
  * a marker by a fraction of a second) sits directly under the value it changes.
  */
-export function LoopPanel({ loop, disabled = false }: LoopPanelProps) {
+export function LoopPanel({ loop, disabled = false, onShare, sharing = false }: LoopPanelProps) {
   const colors = useThemeColors();
   const hint = loop.validation.ok ? null : VALIDATION_HINTS[loop.validation.reason];
   const canToggle = loop.region != null && !disabled;
@@ -43,6 +55,17 @@ export function LoopPanel({ loop, disabled = false }: LoopPanelProps) {
         </Text>
 
         <View className="flex-row items-center gap-1">
+          {onShare ? (
+            <IconButton
+              accessibilityLabel="Share this loop as an audio clip"
+              size={38}
+              disabled={!loop.region || sharing}
+              onPress={onShare}
+            >
+              <Share2 size={18} color={loop.region ? colors.accent : colors.textTertiary} />
+            </IconButton>
+          ) : null}
+
           <IconButton
             accessibilityLabel={loop.isSaved ? 'Remove saved loop' : 'Save this loop'}
             size={38}

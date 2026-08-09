@@ -1,105 +1,113 @@
 {
-	"expo": {
-		"name": "LoopWave",
-		"slug": "loopwave",
-		"scheme": "loopwave",
-		"version": "1.0.0",
-		"orientation": "portrait",
-		"icon": "./assets/icon.png",
-		"userInterfaceStyle": "automatic",
-		"backgroundColor": "#0B0E14",
-		"primaryColor": "#6C5CE7",
-		"assetBundlePatterns": ["**/*"],
-		"ios": {
-			"bundleIdentifier": "com.loopwave.app",
-			"supportsTablet": true,
-			"requireFullScreen": false,
-			"infoPlist": {
-				"UIBackgroundModes": ["audio"],
-				"UIFileSharingEnabled": true,
-				"LSSupportsOpeningDocumentsInPlace": true,
-				"ITSAppUsesNonExemptEncryption": false
-			}
-		},
-		"android": {
-			"package": "com.loopwave.app",
-			"predictiveBackGestureEnabled": false,
-			"adaptiveIcon": {
-				"backgroundColor": "#0B0E14",
-				"foregroundImage": "./assets/android-icon-foreground.png",
-				"monochromeImage": "./assets/android-icon-monochrome.png"
-			},
-			"permissions": [
-				"android.permission.READ_MEDIA_AUDIO",
-				"android.permission.POST_NOTIFICATIONS",
-				"android.permission.WAKE_LOCK",
-				"android.permission.MODIFY_AUDIO_SETTINGS",
-				"android.permission.FOREGROUND_SERVICE",
-				"android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK",
-				"android.permission.READ_EXTERNAL_STORAGE",
-				"android.permission.WRITE_EXTERNAL_STORAGE",
-				"android.permission.READ_MEDIA_VISUAL_USER_SELECTED"
-			],
-			"blockedPermissions": [
-				"android.permission.RECORD_AUDIO",
-				"android.permission.READ_MEDIA_IMAGES",
-				"android.permission.READ_MEDIA_VIDEO"
-			]
-		},
-		"web": {
-			"favicon": "./assets/favicon.png",
-			"bundler": "metro",
-			"output": "single",
-			"name": "LoopWave",
-			"shortName": "LoopWave",
-			"themeColor": "#0B0E14",
-			"backgroundColor": "#0B0E14",
-			"description": "Loop any part of a track, endlessly."
-		},
-		"plugins": [
-			[
-				"expo-audio",
-				{
-					"enableBackgroundPlayback": true,
-					"enableBackgroundRecording": false,
-					"recordAudioAndroid": false
-				}
-			],
-			[
-				"expo-media-library",
-				{
-					"granularPermissions": ["audio"],
-					"isAccessMediaLocationEnabled": false
-				}
-			],
-			[
-				"expo-splash-screen",
-				{
-					"backgroundColor": "#0B0E14",
-					"image": "./assets/splash-icon.png",
-					"imageWidth": 200,
-					"resizeMode": "contain"
-				}
-			],
-			[
-				"expo-build-properties",
-				{
-					"android": {
-						"minSdkVersion": 26
-					}
-				}
-			],
-			"expo-dev-client",
-			"expo-asset"
-		],
-		"experiments": {
-			"typedRoutes": false,
-			"tsconfigPaths": true
-		},
-		"extra": {
-			"eas": {
-				"projectId": "9a769c9e-ae82-4642-a67c-cdf1396b0749"
-			}
-		}
-	}
+  "expo": {
+    "name": "LoopWave",
+    "slug": "loopwave",
+    "scheme": "loopwave",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "icon": "./assets/icon.png",
+    "userInterfaceStyle": "automatic",
+    "backgroundColor": "#0B0E14",
+    "primaryColor": "#6C5CE7",
+    "assetBundlePatterns": [
+      "**/*"
+    ],
+    "ios": {
+      "bundleIdentifier": "com.loopwave.app",
+      "supportsTablet": true,
+      "requireFullScreen": false,
+      "infoPlist": {
+        "UIBackgroundModes": [
+          "audio"
+        ],
+        "UIFileSharingEnabled": true,
+        "LSSupportsOpeningDocumentsInPlace": true,
+        "ITSAppUsesNonExemptEncryption": false
+      }
+    },
+    "android": {
+      "package": "com.loopwave.app",
+      "predictiveBackGestureEnabled": false,
+      "adaptiveIcon": {
+        "backgroundColor": "#0B0E14",
+        "foregroundImage": "./assets/android-icon-foreground.png",
+        "monochromeImage": "./assets/android-icon-monochrome.png"
+      },
+      "permissions": [
+        "android.permission.READ_MEDIA_AUDIO",
+        "android.permission.POST_NOTIFICATIONS",
+        "android.permission.WAKE_LOCK",
+        "android.permission.MODIFY_AUDIO_SETTINGS",
+        "android.permission.FOREGROUND_SERVICE",
+        "android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK",
+        "android.permission.READ_EXTERNAL_STORAGE",
+        "android.permission.WRITE_EXTERNAL_STORAGE",
+        "android.permission.READ_MEDIA_VISUAL_USER_SELECTED"
+      ],
+      "blockedPermissions": [
+        "android.permission.RECORD_AUDIO",
+        "android.permission.READ_MEDIA_IMAGES",
+        "android.permission.READ_MEDIA_VIDEO"
+      ]
+    },
+    "web": {
+      "favicon": "./assets/favicon.png",
+      "bundler": "metro",
+      "output": "single",
+      "name": "LoopWave",
+      "shortName": "LoopWave",
+      "themeColor": "#0B0E14",
+      "backgroundColor": "#0B0E14",
+      "description": "Loop any part of a track, endlessly."
+    },
+    "plugins": [
+      [
+        "expo-audio",
+        {
+          "enableBackgroundPlayback": true,
+          "enableBackgroundRecording": false,
+          "recordAudioAndroid": false
+        }
+      ],
+      [
+        "expo-media-library",
+        {
+          "granularPermissions": [
+            "audio"
+          ],
+          "isAccessMediaLocationEnabled": false
+        }
+      ],
+      [
+        "expo-splash-screen",
+        {
+          "backgroundColor": "#0B0E14",
+          "image": "./assets/splash-icon.png",
+          "imageWidth": 200,
+          "resizeMode": "contain"
+        }
+      ],
+      [
+        "expo-build-properties",
+        {
+          "android": {
+            "minSdkVersion": 26
+          }
+        }
+      ],
+      "expo-dev-client",
+      "expo-asset",
+      "react-native-audio-api",
+      "expo-sharing"
+    ],
+    "experiments": {
+      "typedRoutes": false,
+      "tsconfigPaths": true
+    },
+    "extra": {
+      "eas": {
+        "projectId": "9a769c9e-ae82-4642-a67c-cdf1396b0749"
+      }
+    }
+  }
 }
