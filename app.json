@@ -45,7 +45,14 @@
       ]
     },
     "web": {
-      "favicon": "./assets/favicon.png"
+      "favicon": "./assets/favicon.png",
+      "bundler": "metro",
+      "output": "single",
+      "name": "LoopWave",
+      "shortName": "LoopWave",
+      "themeColor": "#0B0E14",
+      "backgroundColor": "#0B0E14",
+      "description": "Loop any part of a track, endlessly."
     },
     "plugins": [
       [

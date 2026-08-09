@@ -23,7 +23,7 @@ const SLIDES = [
     key: 'library',
     title: 'Your music, your way',
     description:
-      'LoopWave plays the audio already on your phone. No account, no library to rebuild, no streaming.',
+      'LoopWave plays your own audio files. No account, no library to rebuild, no streaming.',
     Illustration: PhoneWaveIllustration,
   },
   {

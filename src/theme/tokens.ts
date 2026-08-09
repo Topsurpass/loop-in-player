@@ -34,6 +34,11 @@ export interface ThemeColors {
 	accent: string;
 	accentSoft: string;
 	accentDeep: string;
+	/**
+	 * Near-black teal for text and icons sitting on an `accent` fill. White on
+	 * teal fails contrast; this passes in both schemes.
+	 */
+	accentContrast: string;
 }
 
 function withBrand(scheme: (typeof palette)["dark"]): ThemeColors {
@@ -45,6 +50,7 @@ function withBrand(scheme: (typeof palette)["dark"]): ThemeColors {
 		accent: palette.brand.teal,
 		accentSoft: palette.brand.tealSoft,
 		accentDeep: palette.brand.tealDeep,
+		accentContrast: palette.brand.tealContrast,
 	};
 }
 

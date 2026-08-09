@@ -12,6 +12,7 @@ import { SplashScreen } from './src/screens/splash/SplashScreen';
 import { ThemeProvider, useAppTheme } from './src/theme/ThemeProvider';
 import { useAppFonts } from './src/theme/useAppFonts';
 import { audioService } from './src/services/audio-engine';
+import { prepareSkia } from './src/lib/skia/prepareSkia';
 import { useLibraryStore } from './src/stores/useLibraryStore';
 import { useLoopStore } from './src/stores/useLoopStore';
 import { useOnboardingStore } from './src/stores/useOnboardingStore';
@@ -48,10 +49,18 @@ function AppContent() {
 
   const [splashFinished, setSplashFinished] = useState(false);
   const [nativeSplashHidden, setNativeSplashHidden] = useState(false);
+  const [skiaReady, setSkiaReady] = useState(false);
 
   // A missing font must not block the app; it falls back to the system face.
   const fontsReady = fontsLoaded || fontError != null;
-  const ready = fontsReady && hydrated && splashFinished;
+  const ready = fontsReady && hydrated && skiaReady && splashFinished;
+
+  useEffect(() => {
+    // No-op on native. On web this downloads and instantiates CanvasKit, which
+    // must finish before any Skia canvas renders. It resolves even on failure,
+    // so a browser that cannot run WebAssembly still gets a working player.
+    void prepareSkia().finally(() => setSkiaReady(true));
+  }, []);
 
   useEffect(() => {
     if (nativeSplashHidden) return;

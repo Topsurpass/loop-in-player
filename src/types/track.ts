@@ -24,6 +24,14 @@ export interface Track {
 	size?: number;
 	/** Embedded or sidecar artwork URI when the platform reports it. */
 	artworkUri?: string;
+	/**
+	 * True when `uri` only resolves for the current session.
+	 *
+	 * Set by the web strategy, whose `blob:` object URLs are revoked on unload.
+	 * The library store refuses to persist these, because a cached row pointing
+	 * at a dead URL looks playable and is not.
+	 */
+	ephemeral?: boolean;
 }
 
 /** Ways the library list can be ordered. Persisted in settings. */

@@ -6,7 +6,8 @@
 		"violetDeep": "#4A3FC4",
 		"teal": "#00E5C7",
 		"tealSoft": "#5CF0DC",
-		"tealDeep": "#00A38E"
+		"tealDeep": "#00A38E",
+		"tealContrast": "#06231F"
 	},
 	"dark": {
 		"background": "#0B0E14",

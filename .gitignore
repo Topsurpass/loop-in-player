@@ -39,3 +39,6 @@ yarn-error.*
 # generated native folders
 /ios
 /android
+
+# Staged at build time by scripts/copy-canvaskit.mjs (8MB binary, not committed)
+/public/canvaskit.wasm

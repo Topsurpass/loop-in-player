@@ -10,7 +10,8 @@ import Animated, {
 
 import type { LoopMarker, LoopRegion } from '../../types';
 import { MIN_LOOP_DURATION_SECONDS } from '../../services/loop-engine';
-import { clamp, mapRange } from '../../lib/utils/math';
+import { clamp } from '../../lib/utils/math';
+import { isSkiaReady } from '../../lib/skia/prepareSkia';
 import { radii } from '../../theme/tokens';
 import { useThemeColors } from '../../theme/ThemeProvider';
 
@@ -85,6 +86,11 @@ export function WaveformView({
   const regionStartX = region ? secondsToX(region.start) : 0;
   const regionEndX = region ? secondsToX(region.end) : 0;
 
+  // Always true on native. False in a browser where CanvasKit could not load,
+  // in which case the waveform degrades to plain views rather than throwing and
+  // taking the player screen down with it.
+  const canDrawWithSkia = isSkiaReady();
+
   const seekGesture = useMemo(
     () =>
       Gesture.Pan()
@@ -104,31 +110,46 @@ export function WaveformView({
     >
       <GestureDetector gesture={seekGesture}>
         <View style={{ height }}>
-          <Canvas style={{ width: '100%', height }}>
-            {/* Region tint sits behind the bars so it reads as a highlighted band. */}
-            {region && regionEndX > regionStartX ? (
-              <Path
-                path={Skia.Path.Make().addRRect(
-                  rrect(rect(regionStartX, 0, regionEndX - regionStartX, height), radii.sm, radii.sm),
-                )}
-                color={colors.accent}
-                opacity={0.12}
-              />
-            ) : null}
+          {canDrawWithSkia ? (
+            <Canvas style={{ width: '100%', height }}>
+              {/* Region tint sits behind the bars so it reads as a highlighted band. */}
+              {region && regionEndX > regionStartX ? (
+                <Path
+                  path={Skia.Path.Make().addRRect(
+                    rrect(
+                      rect(regionStartX, 0, regionEndX - regionStartX, height),
+                      radii.sm,
+                      radii.sm,
+                    ),
+                  )}
+                  color={colors.accent}
+                  opacity={0.12}
+                />
+              ) : null}
 
-            <Path path={barsPath} color={colors.borderStrong} />
+              <Path path={barsPath} color={colors.borderStrong} />
 
-            <Group clip={rect(0, 0, Math.max(0, playheadX), height)}>
-              <Path path={barsPath} color={colors.primary} />
-            </Group>
-
-            {/* Region drawn last so it wins over the played colour inside the loop. */}
-            {region && regionEndX > regionStartX ? (
-              <Group clip={rect(regionStartX, 0, regionEndX - regionStartX, height)}>
-                <Path path={barsPath} color={colors.accent} />
+              <Group clip={rect(0, 0, Math.max(0, playheadX), height)}>
+                <Path path={barsPath} color={colors.primary} />
               </Group>
-            ) : null}
-          </Canvas>
+
+              {/* Region drawn last so it wins over the played colour inside the loop. */}
+              {region && regionEndX > regionStartX ? (
+                <Group clip={rect(regionStartX, 0, regionEndX - regionStartX, height)}>
+                  <Path path={barsPath} color={colors.accent} />
+                </Group>
+              ) : null}
+            </Canvas>
+          ) : (
+            <FallbackBars
+              peaks={peaks}
+              height={height}
+              width={width}
+              playheadX={playheadX}
+              regionStartX={regionStartX}
+              regionEndX={regionEndX}
+            />
+          )}
         </View>
       </GestureDetector>
 
@@ -181,6 +202,61 @@ export function WaveformView({
           opacity: 0.9,
         }}
       />
+    </View>
+  );
+}
+
+/**
+ * Plain-view waveform, used when Skia is unavailable.
+ *
+ * Renders the same peaks as coloured `View`s. Costlier per bar than one Skia
+ * path, which is exactly why it is the fallback and not the default, but at
+ * ninety-six bars it is perfectly fine and it keeps the loop markers usable.
+ */
+function FallbackBars({
+  peaks,
+  height,
+  width,
+  playheadX,
+  regionStartX,
+  regionEndX,
+}: {
+  peaks: number[];
+  height: number;
+  width: number;
+  playheadX: number;
+  regionStartX: number;
+  regionEndX: number;
+}) {
+  const colors = useThemeColors();
+  if (width <= 0 || peaks.length === 0) return <View style={{ height }} />;
+
+  const barWidth = Math.max(2, (width - BAR_GAP * (peaks.length - 1)) / peaks.length);
+  const hasRegion = regionEndX > regionStartX;
+
+  return (
+    <View style={{ flexDirection: 'row', alignItems: 'center', height, gap: BAR_GAP }}>
+      {peaks.map((peak, index) => {
+        const x = index * (barWidth + BAR_GAP);
+        const inRegion = hasRegion && x >= regionStartX && x <= regionEndX;
+        const played = x <= playheadX;
+
+        return (
+          <View
+            key={index}
+            style={{
+              width: barWidth,
+              height: Math.max(barWidth, peak * height),
+              borderRadius: barWidth / 2,
+              backgroundColor: inRegion
+                ? colors.accent
+                : played
+                  ? colors.primary
+                  : colors.borderStrong,
+            }}
+          />
+        );
+      })}
     </View>
   );
 }
@@ -266,47 +342,5 @@ function MarkerHandle({ marker, x, height, color, label, onCommit }: MarkerHandl
         />
       </Animated.View>
     </GestureDetector>
-  );
-}
-
-/** Slim, non-interactive waveform for list rows and the mini player. */
-export function WaveformPreview({
-  peaks,
-  progress,
-  width,
-  height = 24,
-}: {
-  peaks: number[];
-  /** Played fraction in [0, 1]. */
-  progress: number;
-  width: number;
-  height?: number;
-}) {
-  const colors = useThemeColors();
-
-  const path = useMemo(() => {
-    const built = Skia.Path.Make();
-    if (width <= 0 || peaks.length === 0) return built;
-    const barWidth = Math.max(1.5, (width - 1 * (peaks.length - 1)) / peaks.length);
-
-    peaks.forEach((peak, index) => {
-      const x = index * (barWidth + 1);
-      const barHeight = Math.max(barWidth, peak * height);
-      built.addRRect(
-        rrect(rect(x, (height - barHeight) / 2, barWidth, barHeight), barWidth / 2, barWidth / 2),
-      );
-    });
-    return built;
-  }, [peaks, width, height]);
-
-  const playedWidth = mapRange(progress, 0, 1, 0, width);
-
-  return (
-    <Canvas style={{ width, height }}>
-      <Path path={path} color={colors.borderStrong} />
-      <Group clip={rect(0, 0, playedWidth, height)}>
-        <Path path={path} color={colors.accent} />
-      </Group>
-    </Canvas>
   );
 }

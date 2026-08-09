@@ -98,14 +98,21 @@ export const useLibraryStore = create<LibraryState>()(
     persistConfig<
       LibraryState,
       Pick<LibraryState, 'tracks' | 'favouriteIds' | 'recentlyPlayedIds' | 'sort' | 'lastScanAt'>
-    >(StorageKeys.library, (state) => ({
-      // Favourites and history are keyed by track id and must survive even when
-      // the track index itself is too big to cache.
-      tracks: state.tracks.length <= LIBRARY_CACHE_LIMIT ? state.tracks : [],
-      favouriteIds: state.favouriteIds,
-      recentlyPlayedIds: state.recentlyPlayedIds,
-      sort: state.sort,
-      lastScanAt: state.tracks.length <= LIBRARY_CACHE_LIMIT ? state.lastScanAt : null,
-    })),
+    >(StorageKeys.library, (state) => {
+      // Session-scoped tracks (web `blob:` URLs) are dropped: on reload their
+      // URI resolves to nothing, so a cached row would look playable and fail.
+      const durable = state.tracks.filter((track) => !track.ephemeral);
+      const cacheable = durable.length <= LIBRARY_CACHE_LIMIT;
+
+      return {
+        // Favourites and history are keyed by track id and must survive even
+        // when the track index itself is too big to cache.
+        tracks: cacheable ? durable : [],
+        favouriteIds: state.favouriteIds,
+        recentlyPlayedIds: state.recentlyPlayedIds,
+        sort: state.sort,
+        lastScanAt: cacheable ? state.lastScanAt : null,
+      };
+    }),
   ),
 );

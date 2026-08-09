@@ -1,4 +1,4 @@
-import { View } from 'react-native';
+import { Pressable, View } from 'react-native';
 import { Bookmark, BookmarkCheck, ChevronLeft, ChevronRight, Repeat, X } from 'lucide-react-native';
 
 import type { LoopMarker } from '../../types';
@@ -131,16 +131,23 @@ function MarkerColumn({
 
   return (
     <View className="flex-1">
-      <IconButton
+      {/*
+        A plain Pressable, not IconButton: IconButton pins its content to a
+        square of `size`, which is right for an icon and wrong for a card that
+        has to fill the column. The 60pt height clears the minimum tap target
+        on its own.
+      */}
+      <Pressable
+        accessibilityRole="button"
         accessibilityLabel={
           isSet
             ? `Move point ${letter} to the current position, currently ${formatPreciseDuration(seconds)}`
             : `Set point ${letter} at the current position`
         }
+        accessibilityState={{ disabled }}
         onPress={onSet}
         disabled={disabled}
-        size={60}
-        className="w-full"
+        style={({ pressed }) => ({ opacity: disabled ? 0.4 : pressed ? 0.7 : 1 })}
       >
         <View
           className={`w-full items-center justify-center border ${
@@ -155,7 +162,7 @@ function MarkerColumn({
             {isSet ? formatPreciseDuration(seconds) : '--:--.-'}
           </Text>
         </View>
-      </IconButton>
+      </Pressable>
 
       <View className="mt-1.5 flex-row items-center justify-center">
         <IconButton
@@ -196,12 +203,14 @@ function LoopToggle({
   const colors = useThemeColors();
 
   return (
-    <IconButton
+    <Pressable
+      accessibilityRole="switch"
       accessibilityLabel={enabled ? 'Turn the loop off' : 'Turn the loop on'}
+      accessibilityState={{ checked: enabled, disabled }}
       onPress={onPress}
       disabled={disabled}
-      size={48}
-      className="mt-3 w-full"
+      className="mt-3"
+      style={({ pressed }) => ({ opacity: disabled ? 0.4 : pressed ? 0.75 : 1 })}
     >
       <View
         className={`w-full flex-row items-center justify-center gap-2 ${
@@ -211,13 +220,17 @@ function LoopToggle({
       >
         <Repeat
           size={18}
-          color={enabled ? '#06231F' : colors.textSecondary}
+          color={enabled ? colors.accentContrast : colors.textSecondary}
           strokeWidth={2.4}
         />
-        <Text variant="bodyMedium" className={enabled ? 'text-[#06231F]' : 'text-content-secondary'}>
+        <Text
+          variant="bodyMedium"
+          style={enabled ? { color: colors.accentContrast } : undefined}
+          className={enabled ? undefined : 'text-content-secondary'}
+        >
           {enabled ? 'Loop on' : 'Loop off'}
         </Text>
       </View>
-    </IconButton>
+    </Pressable>
   );
 }

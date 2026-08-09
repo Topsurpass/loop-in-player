@@ -5,11 +5,15 @@ arbitrary section of a track, cleanly, for as long as you need it. Set an A, set
 and LoopWave repeats just that passage. Built for musicians working out a part,
 language learners drilling a phrase, and anyone memorising lyrics.
 
+Runs on iOS, Android, and the web.
+
 Expo SDK 57 · React Native 0.86 · React 19 · TypeScript (strict)
 
 <img src="./assets/logo.svg" width="96" alt="LoopWave logo" />
 
 ## Running it
+
+### iOS and Android
 
 LoopWave uses native modules (Skia, Reanimated, gesture handler, expo-audio's
 background playback service), so it needs a **development build**. It will not run
@@ -26,6 +30,17 @@ After the first build, day-to-day work is just:
 ```bash
 npm start
 ```
+
+### Web
+
+```bash
+npm run web                   # dev server
+npm run build:web             # static build into dist/
+```
+
+Both run `scripts/copy-canvaskit.mjs` first, which stages Skia's 8MB CanvasKit
+WebAssembly binary into `public/`. Without it the waveform silently falls back to
+plain views. See "Skia on web" below for why the ordering matters.
 
 ### Checks
 
@@ -124,6 +139,16 @@ entirely on the UI thread.
 **No Moti.** Reanimated 4 does everything the animations here need directly, and
 one fewer dependency in the animation path is one fewer thing to break.
 
+**Skia on web is an ordering problem, not a config problem.**
+`@shopify/react-native-skia` binds its API to `global.CanvasKit` the first time
+its module is evaluated. Importing `App` pulls Skia in through the player screen,
+so if CanvasKit is not up yet every Skia call binds to `undefined` and the player
+renders blank. `index.ts` therefore awaits `prepareSkia()` and *then* imports
+`App` dynamically; a static import would be hoisted above the load and put the
+bug straight back. `WaveformView` still checks `isSkiaReady()` and degrades to
+plain views, so a browser that cannot run CanvasKit gets a working player rather
+than a crash.
+
 **Colours live in exactly one file.** `src/theme/palette.json` is read by
 `tailwind.config.js` for `className` styling and by `src/theme/tokens.ts` for the
 places Tailwind cannot reach (Skia paints, gradients, navigation theme, status
@@ -165,6 +190,30 @@ would slot in at `parseFilename`.
 **Crossfade is a stored setting, not yet an implemented effect.** The toggle
 persists and is read, but a single-player engine cannot overlap two tracks. It needs
 a second player instance and a gain ramp.
+
+**On web the library is session-scoped.** A page cannot enumerate a filesystem,
+so the only way in is picking files, which hands back `blob:` object URLs. Those
+are revoked on unload. Web tracks are flagged `ephemeral` and the library store
+refuses to persist them, because a cached row pointing at a dead URL looks
+playable and is not. Saved loops and playlists *do* survive, keyed on a hash of
+filename and size, so re-picking the same file restores its loop. Making the
+audio itself durable means holding the bytes in IndexedDB and rebuilding object
+URLs on load; that would slot in behind the same `MediaLibraryStrategy` contract.
+
+**Background playback does not apply on web.** Browsers suspend timers in
+backgrounded tabs, so the loop pauses with them. Lock-screen metadata goes
+through the Media Session API rather than a foreground service.
+
+## Troubleshooting
+
+**`libgbm.so.1: cannot open shared object file`** when starting the dev server.
+React Native DevTools ships an Electron shell that needs Mesa's buffer manager.
+It is cosmetic: Metro starts and bundles normally without it, only the DevTools
+window is affected.
+
+```bash
+sudo apt-get install -y libgbm1
+```
 
 ## Tests
 
