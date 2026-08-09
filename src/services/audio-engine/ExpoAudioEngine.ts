@@ -22,6 +22,32 @@ const STATUS_UPDATE_INTERVAL_MS = 100;
  */
 const PREFERRED_FORWARD_BUFFER_SECONDS = 30;
 
+let abortSuppressionInstalled = false;
+
+/**
+ * Swallow the `AbortError` a browser raises when a pending `play()` is cut short.
+ *
+ * `HTMLMediaElement.play()` returns a promise, and expo-audio's web player calls
+ * it without handling that promise (`AudioPlayer.web.js`: `this.media.play()`).
+ * Any pause, or the `remove()` that `replace()` performs on a track change,
+ * rejects it. Nothing is actually wrong, but it surfaces as an unhandled
+ * rejection and Expo's overlay reports it as an application error.
+ *
+ * Scoped as tightly as the situation allows: web only, `AbortError` only,
+ * everything else is left alone to fail loudly. Remove this once expo-audio
+ * handles its own play promise.
+ */
+function suppressMediaAbortRejections(): void {
+  if (Platform.OS !== 'web' || abortSuppressionInstalled) return;
+  if (typeof window === 'undefined' || typeof window.addEventListener !== 'function') return;
+
+  abortSuppressionInstalled = true;
+  window.addEventListener('unhandledrejection', (event: PromiseRejectionEvent) => {
+    const reason = event.reason as { name?: string } | undefined;
+    if (reason?.name === 'AbortError') event.preventDefault();
+  });
+}
+
 /** expo-audio implementation of {@link AudioEngine}. */
 export class ExpoAudioEngine implements AudioEngine {
   private player: AudioPlayer | null = null;
@@ -33,6 +59,8 @@ export class ExpoAudioEngine implements AudioEngine {
 
   async initialize(): Promise<void> {
     if (this.initialized) return;
+
+    suppressMediaAbortRejections();
 
     await setAudioModeAsync({
       // Practising with the ringer off is the normal case for this app.

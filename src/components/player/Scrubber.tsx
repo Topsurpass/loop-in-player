@@ -5,6 +5,7 @@ import Animated, { runOnJS, useAnimatedStyle, useSharedValue } from 'react-nativ
 
 import type { LoopRegion } from '../../types';
 import { clamp } from '../../lib/utils/math';
+import { clampWorklet, secondsFromX } from '../../lib/utils/worklets';
 import { formatDuration } from '../../lib/utils/time';
 import { radii } from '../../theme/tokens';
 import { useThemeColors } from '../../theme/ThemeProvider';
@@ -50,6 +51,8 @@ export function Scrubber({ position, duration, onSeek, region, showTimes = true 
     [onSeek],
   );
 
+  // Everything inside these callbacks runs on the UI runtime, so only worklets
+  // may be called: `clamp` from lib/utils/math is a remote function there.
   const gesture = useMemo(
     () =>
       Gesture.Pan()
@@ -57,15 +60,15 @@ export function Scrubber({ position, duration, onSeek, region, showTimes = true 
         .onBegin((event) => {
           isDragging.value = true;
           dragX.value = event.x;
-          runOnJS(setScrubSeconds)(width > 0 ? clamp(event.x / width, 0, 1) * duration : 0);
+          runOnJS(setScrubSeconds)(secondsFromX(event.x, width, duration));
         })
         .onUpdate((event) => {
-          dragX.value = clamp(event.x, 0, width);
-          runOnJS(setScrubSeconds)(width > 0 ? clamp(event.x / width, 0, 1) * duration : 0);
+          dragX.value = clampWorklet(event.x, 0, width);
+          runOnJS(setScrubSeconds)(secondsFromX(event.x, width, duration));
         })
         .onEnd((event) => {
           isDragging.value = false;
-          runOnJS(commit)(width > 0 ? clamp(event.x / width, 0, 1) * duration : 0);
+          runOnJS(commit)(secondsFromX(event.x, width, duration));
         }),
     [commit, dragX, duration, isDragging, width],
   );

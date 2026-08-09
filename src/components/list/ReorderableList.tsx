@@ -9,7 +9,7 @@ import Animated, {
   withTiming,
 } from 'react-native-reanimated';
 
-import { clamp } from '../../lib/utils/math';
+import { clampWorklet } from '../../lib/utils/worklets';
 
 export interface ReorderableListProps<T> {
   data: readonly T[];
@@ -102,7 +102,7 @@ function ReorderableRow({
     .onUpdate((event) => {
       if (activeIndex.value !== index) return;
       // Clamp so a row cannot be dragged out of the list's bounds.
-      translateY.value = clamp(
+      translateY.value = clampWorklet(
         event.translationY,
         -index * itemHeight,
         (count - 1 - index) * itemHeight,
@@ -110,7 +110,7 @@ function ReorderableRow({
     })
     .onEnd(() => {
       if (activeIndex.value !== index) return;
-      const target = clamp(index + Math.round(translateY.value / itemHeight), 0, count - 1);
+      const target = clampWorklet(index + Math.round(translateY.value / itemHeight), 0, count - 1);
       runOnJS(onCommit)(index, target);
       activeIndex.value = -1;
       // Settle in place; the reordered data arrives as new props.
@@ -141,7 +141,7 @@ function ReorderableRow({
 
     // Make room: rows the dragged item has passed slide the other way.
     const from = activeIndex.value;
-    const to = clamp(from + Math.round(translateY.value / itemHeight), 0, count - 1);
+    const to = clampWorklet(from + Math.round(translateY.value / itemHeight), 0, count - 1);
 
     let shift = 0;
     if (from < index && index <= to) shift = -itemHeight;

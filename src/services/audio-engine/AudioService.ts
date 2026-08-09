@@ -46,6 +46,12 @@ class AudioService {
   private readonly progressListeners = new Set<() => void>();
 
   private initializePromise: Promise<void> | null = null;
+  /**
+   * Incremented on every load. A load that finishes after a newer one started
+   * is stale and must not call `play()`, otherwise tapping two tracks quickly
+   * leaves the first one playing over the second.
+   */
+  private loadGeneration = 0;
   private lastResumeCommitAt = 0;
   private sleepTimer: ReturnType<typeof setTimeout> | null = null;
   private unsubscribeStatus: (() => void) | null = null;
@@ -78,11 +84,16 @@ class AudioService {
     if (trackId) {
       const track = this.findTrack(trackId);
       if (track) {
+        const generation = ++this.loadGeneration;
         await this.engine.load(track.uri, toNowPlaying(track));
-        if (playback.resumePosition > 0) {
-          await this.engine.seekTo(playback.resumePosition);
+        // The user may have tapped a track before the restore finished; if so,
+        // leave their choice alone rather than seeking it back.
+        if (generation === this.loadGeneration) {
+          if (playback.resumePosition > 0) {
+            await this.engine.seekTo(playback.resumePosition);
+          }
+          useLoopStore.getState().hydrateForTrack(trackId);
         }
-        useLoopStore.getState().hydrateForTrack(trackId);
       }
     }
   }
@@ -233,7 +244,12 @@ class AudioService {
     playback.commitResumePosition(0);
     this.publishProgress(0, 0);
 
+    const generation = ++this.loadGeneration;
     await this.engine.load(track.uri, toNowPlaying(track));
+    // Another track was requested while this one was loading; that load owns
+    // the transport now.
+    if (generation !== this.loadGeneration) return;
+
     this.engine.play();
     this.loopController.sync();
   }

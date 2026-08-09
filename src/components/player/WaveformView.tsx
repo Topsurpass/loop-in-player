@@ -11,6 +11,7 @@ import Animated, {
 import type { LoopMarker, LoopRegion } from '../../types';
 import { MIN_LOOP_DURATION_SECONDS } from '../../services/loop-engine';
 import { clamp } from '../../lib/utils/math';
+import { secondsFromX } from '../../lib/utils/worklets';
 import { isSkiaReady } from '../../lib/skia/prepareSkia';
 import { radii } from '../../theme/tokens';
 import { useThemeColors } from '../../theme/ThemeProvider';
@@ -105,13 +106,16 @@ export function WaveformView({
   // taking the player screen down with it.
   const canDrawWithSkia = isSkiaReady();
 
+  // `secondsFromX` is a worklet. The `xToSeconds` callback above cannot be used
+  // here: a useCallback closure lives on the JS runtime, and calling one from a
+  // gesture handler throws "Tried to synchronously call a Remote Function".
   const seekGesture = useMemo(
     () =>
       Gesture.Pan()
         .minDistance(0)
-        .onBegin((event) => runOnJS(onSeek)(xToSeconds(event.x)))
-        .onUpdate((event) => runOnJS(onSeek)(xToSeconds(event.x))),
-    [onSeek, xToSeconds],
+        .onBegin((event) => runOnJS(onSeek)(secondsFromX(event.x, width, duration)))
+        .onUpdate((event) => runOnJS(onSeek)(secondsFromX(event.x, width, duration))),
+    [onSeek, width, duration],
   );
 
   return (

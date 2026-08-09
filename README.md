@@ -226,9 +226,28 @@ window is affected.
 sudo apt-get install -y libgbm1
 ```
 
+**Errors pointing at code that looks correct**, for example
+`ReferenceError: X is not defined` where `X` is plainly declared, or a stack
+frame whose line numbers do not match the file. Fast Refresh has hot-swapped a
+module mid-edit and the running bundle is a mixture of old and new. Restart the
+dev server; it is not a real defect. Worth checking before debugging anything
+that "should be impossible".
+
 **`props.pointerEvents is deprecated`** in the web console. This comes from
 `@react-navigation/elements` and `react-native-screens`, not from app code, and
 is harmless. Nothing under `src/` uses the deprecated prop form.
+
+**`AbortError: The play() request was interrupted by a call to pause()`**.
+Handled. `HTMLMediaElement.play()` returns a promise and expo-audio's web player
+does not await it, so a track change rejects it. `ExpoAudioEngine` installs a
+web-only, `AbortError`-only `unhandledrejection` guard; remove it once
+expo-audio handles its own play promise.
+
+**`[Worklets] Tried to synchronously call a Remote Function`** on a native
+build. Something inside a gesture callback or `useAnimatedStyle` is a plain JS
+function. Reanimated runs those on a separate runtime where imported functions
+do not exist. Use a helper from `lib/utils/worklets.ts`, or add a `'worklet'`
+directive to the function being called. See that file for the full explanation.
 
 **`GPU stall due to ReadPixels`** in the web console. CanvasKit falling back to
 software rendering, which is what happens in a headless or GPU-less browser. It

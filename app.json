@@ -36,7 +36,13 @@
       "permissions": [
         "android.permission.READ_MEDIA_AUDIO",
         "android.permission.POST_NOTIFICATIONS",
-        "android.permission.WAKE_LOCK"
+        "android.permission.WAKE_LOCK",
+        "android.permission.MODIFY_AUDIO_SETTINGS",
+        "android.permission.FOREGROUND_SERVICE",
+        "android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK",
+        "android.permission.READ_EXTERNAL_STORAGE",
+        "android.permission.WRITE_EXTERNAL_STORAGE",
+        "android.permission.READ_MEDIA_VISUAL_USER_SELECTED"
       ],
       "blockedPermissions": [
         "android.permission.RECORD_AUDIO",
@@ -95,6 +101,11 @@
     "experiments": {
       "typedRoutes": false,
       "tsconfigPaths": true
+    },
+    "extra": {
+      "eas": {
+        "projectId": "9a769c9e-ae82-4642-a67c-cdf1396b0749"
+      }
     }
   }
 }
