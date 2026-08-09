@@ -65,9 +65,11 @@ export function WaveformView({
   );
 
   // Geometry only changes when the track or the layout does.
+  // Built through PathBuilder rather than mutating an SkPath: SkPath.addRRect()
+  // is deprecated in Skia 2.x.
   const barsPath = useMemo(() => {
-    const path = Skia.Path.Make();
-    if (width <= 0 || peaks.length === 0) return path;
+    const builder = Skia.PathBuilder.Make();
+    if (width <= 0 || peaks.length === 0) return builder.build();
 
     const barWidth = Math.max(2, (width - BAR_GAP * (peaks.length - 1)) / peaks.length);
     const radius = barWidth / 2;
@@ -76,15 +78,27 @@ export function WaveformView({
       const x = index * (barWidth + BAR_GAP);
       const barHeight = Math.max(barWidth, peak * height);
       const y = (height - barHeight) / 2;
-      path.addRRect(rrect(rect(x, y, barWidth, barHeight), radius, radius));
+      builder.addRRect(rrect(rect(x, y, barWidth, barHeight), radius, radius));
     });
 
-    return path;
+    return builder.build();
   }, [peaks, width, height]);
 
   const playheadX = secondsToX(position);
   const regionStartX = region ? secondsToX(region.start) : 0;
   const regionEndX = region ? secondsToX(region.end) : 0;
+  const hasRegion = region != null && regionEndX > regionStartX;
+
+  // Tint behind the bars marking the loop region.
+  const regionPath = useMemo(
+    () =>
+      hasRegion
+        ? Skia.Path.RRect(
+            rrect(rect(regionStartX, 0, regionEndX - regionStartX, height), radii.sm, radii.sm),
+          )
+        : null,
+    [hasRegion, regionStartX, regionEndX, height],
+  );
 
   // Always true on native. False in a browser where CanvasKit could not load,
   // in which case the waveform degrades to plain views rather than throwing and
@@ -113,19 +127,7 @@ export function WaveformView({
           {canDrawWithSkia ? (
             <Canvas style={{ width: '100%', height }}>
               {/* Region tint sits behind the bars so it reads as a highlighted band. */}
-              {region && regionEndX > regionStartX ? (
-                <Path
-                  path={Skia.Path.Make().addRRect(
-                    rrect(
-                      rect(regionStartX, 0, regionEndX - regionStartX, height),
-                      radii.sm,
-                      radii.sm,
-                    ),
-                  )}
-                  color={colors.accent}
-                  opacity={0.12}
-                />
-              ) : null}
+              {regionPath ? <Path path={regionPath} color={colors.accent} opacity={0.12} /> : null}
 
               <Path path={barsPath} color={colors.borderStrong} />
 
@@ -134,7 +136,7 @@ export function WaveformView({
               </Group>
 
               {/* Region drawn last so it wins over the played colour inside the loop. */}
-              {region && regionEndX > regionStartX ? (
+              {hasRegion ? (
                 <Group clip={rect(regionStartX, 0, regionEndX - regionStartX, height)}>
                   <Path path={barsPath} color={colors.accent} />
                 </Group>
@@ -190,8 +192,8 @@ export function WaveformView({
 
       {/* Playhead. Non-interactive; the canvas underneath handles seeking. */}
       <View
-        pointerEvents="none"
         style={{
+          pointerEvents: 'none',
           position: 'absolute',
           left: clamp(playheadX - 1, 0, Math.max(0, width - 2)),
           top: -4,

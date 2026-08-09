@@ -204,6 +204,17 @@ URLs on load; that would slot in behind the same `MediaLibraryStrategy` contract
 backgrounded tabs, so the loop pauses with them. Lock-screen metadata goes
 through the Media Session API rather than a foreground service.
 
+**Web layout is capped to a single column.** The design targets a phone;
+stretched across a 1440px desktop a track row puts its duration half a metre
+from its title. `App.tsx` caps the app at 560px and centres it. Native is
+unaffected, since a phone is always narrower than the cap.
+
+**No nested pressables.** React Native Web renders a `Pressable` with
+`accessibilityRole="button"` as a real `<button>`, and a button inside a button
+is invalid DOM that React rejects. Rows that carry their own controls (the track
+row's favourite toggle, the mini player's transport buttons) keep them as
+siblings rather than children. Worth remembering when adding a new row type.
+
 ## Troubleshooting
 
 **`libgbm.so.1: cannot open shared object file`** when starting the dev server.
@@ -214,6 +225,14 @@ window is affected.
 ```bash
 sudo apt-get install -y libgbm1
 ```
+
+**`props.pointerEvents is deprecated`** in the web console. This comes from
+`@react-navigation/elements` and `react-native-screens`, not from app code, and
+is harmless. Nothing under `src/` uses the deprecated prop form.
+
+**`GPU stall due to ReadPixels`** in the web console. CanvasKit falling back to
+software rendering, which is what happens in a headless or GPU-less browser. It
+is a performance note, not an error.
 
 ## Tests
 

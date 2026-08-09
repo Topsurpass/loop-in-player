@@ -101,8 +101,8 @@ export function Scrubber({ position, duration, onSeek, region, showTimes = true 
 
           {region && regionWidth > 0 ? (
             <View
-              pointerEvents="none"
               style={{
+                pointerEvents: 'none',
                 position: 'absolute',
                 left: regionLeft,
                 width: regionWidth,
@@ -115,8 +115,8 @@ export function Scrubber({ position, duration, onSeek, region, showTimes = true 
           ) : null}
 
           <View
-            pointerEvents="none"
             style={{
+              pointerEvents: 'none',
               position: 'absolute',
               width: ratio * width,
               height: TRACK_HEIGHT,
@@ -126,9 +126,9 @@ export function Scrubber({ position, duration, onSeek, region, showTimes = true 
           />
 
           <Animated.View
-            pointerEvents="none"
             style={[
               {
+                pointerEvents: 'none',
                 position: 'absolute',
                 left: clamp(ratio * width - THUMB_SIZE / 2, 0, Math.max(0, width - THUMB_SIZE)),
                 width: THUMB_SIZE,

@@ -24,6 +24,9 @@ import { useSettingsStore } from './src/stores/useSettingsStore';
 // no white flash between the two.
 void SplashScreenModule.preventAutoHideAsync();
 
+/** Widest the app column gets. Above this, a browser window just adds margin. */
+const MAX_CONTENT_WIDTH = 560;
+
 /**
  * True once every persisted store has read from disk.
  *
@@ -76,9 +79,17 @@ function AppContent() {
   const handleSplashFinish = useCallback(() => setSplashFinished(true), []);
 
   return (
-    <View style={{ flex: 1, backgroundColor: colors.background }}>
+    <View style={{ flex: 1, backgroundColor: colors.background, alignItems: 'center' }}>
       <StatusBar style={themeName === 'dark' ? 'light' : 'dark'} />
-      {ready ? <RootNavigator /> : <SplashScreen onFinish={handleSplashFinish} />}
+      {/*
+        Constrain to a single column on wide screens. The layout is designed for
+        a phone, and stretched across a 1440px desktop a track row puts its
+        duration half a metre from its title. Native is unaffected: a phone is
+        always narrower than the cap.
+      */}
+      <View style={{ flex: 1, width: '100%', maxWidth: MAX_CONTENT_WIDTH }}>
+        {ready ? <RootNavigator /> : <SplashScreen onFinish={handleSplashFinish} />}
+      </View>
     </View>
   );
 }
