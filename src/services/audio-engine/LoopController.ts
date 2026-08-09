@@ -1,6 +1,15 @@
 import type { LoopRegion } from '../../types';
-import { MIN_TIMER_MS, evaluateLoop } from '../loop-engine';
+import { evaluateLoop } from '../loop-engine';
 import type { AudioEngine } from './contract';
+
+/**
+ * How often to re-check while a loop-back seek is still landing.
+ *
+ * Roughly two frames. Fast enough that the loop resumes promptly once the
+ * playhead moves, slow enough that a seek taking the full guard window costs a
+ * dozen cheap position reads rather than fifty.
+ */
+const SEEK_RECHECK_MS = 32;
 
 /**
  * Reading of a monotonic clock.
@@ -99,30 +108,36 @@ export class LoopController {
         this.seekIssuedAt = monotonicNow();
         // Exact seek: an approximate one would snap to the nearest keyframe and
         // let A drift a little further every pass through the loop.
-        void this.engine
-          .seekTo(action.to, { exact: true })
-          .catch((error) => {
-            console.warn('[loopwave] loop seek failed', error);
-          })
-          .finally(() => {
-            this.seekIssuedAt = null;
-          });
-        // Come straight back so the guard branch can suppress a duplicate seek
-        // until this one is reflected in the reported position.
-        this.schedule(MIN_TIMER_MS);
+        //
+        // `seekIssuedAt` is deliberately NOT cleared when this promise settles.
+        // The promise resolving only means the engine accepted the seek, not
+        // that `getPosition()` reports the new value yet. Clearing here let the
+        // next evaluation see a still-past-B position with no guard, issue
+        // another seek, and repeat every few milliseconds until the position
+        // caught up: a seek storm that stalls the audio pipeline. The guard is
+        // released on time by `evaluateLoop`, or below once the playhead has
+        // demonstrably moved.
+        void this.engine.seekTo(action.to, { exact: true }).catch((error) => {
+          console.warn('[loopwave] loop seek failed', error);
+        });
+        this.schedule(SEEK_RECHECK_MS);
         return;
       }
 
       case 'wait': {
+        // Reaching here means the playhead is back inside the region, so any
+        // outstanding seek has landed and the guard has done its job.
+        this.seekIssuedAt = null;
         this.schedule(action.delayMs);
         return;
       }
 
       case 'idle': {
         if (action.reason === 'seek-in-flight') {
-          this.schedule(MIN_TIMER_MS);
+          this.schedule(SEEK_RECHECK_MS);
           return;
         }
+        this.seekIssuedAt = null;
         // Loop off, no region, or transport stopped. Nothing will change
         // without a state change, and every state change calls `sync()`, so
         // there is no reason to keep a timer alive burning wakeups.

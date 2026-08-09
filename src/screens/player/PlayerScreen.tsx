@@ -8,9 +8,8 @@ import { ChevronDown, Heart, ListPlus, Moon, Plus } from 'lucide-react-native';
 import { Artwork } from '../../components/library/Artwork';
 import { LoopPanel } from '../../components/player/LoopPanel';
 import { PlayerControls } from '../../components/player/PlayerControls';
-import { Scrubber } from '../../components/player/Scrubber';
+import { PlayerTransport } from '../../components/player/PlayerTransport';
 import { SpeedControl } from '../../components/player/SpeedControl';
-import { WaveformView } from '../../components/player/WaveformView';
 import { BottomSheet, SheetOption } from '../../components/ui/BottomSheet';
 import { EmptyState } from '../../components/feedback/EmptyState';
 import { IconButton } from '../../components/ui/IconButton';
@@ -19,7 +18,6 @@ import { Text } from '../../components/ui/Text';
 import { NoMusicIllustration } from '../../components/onboarding/Illustrations';
 import { useAudioPlayer } from '../../hooks/useAudioPlayer';
 import { useLoopControls } from '../../hooks/useLoopControls';
-import { useProgress } from '../../hooks/useProgress';
 import { useSleepTimer, SLEEP_TIMER_PRESETS } from '../../hooks/useSleepTimer';
 import { useWaveform } from '../../hooks/useWaveform';
 import { useLibraryStore } from '../../stores/useLibraryStore';
@@ -43,7 +41,6 @@ export function PlayerScreen() {
 
   const player = useAudioPlayer();
   const loop = useLoopControls();
-  const { position, duration } = useProgress();
   const sleepTimer = useSleepTimer();
 
   const track = player.currentTrack;
@@ -60,9 +57,10 @@ export function PlayerScreen() {
   // hold the screen on when the user asks it to.
   useKeepAwake(keepAwake ? 'loopwave-player' : undefined);
 
-  // Duration from the engine is authoritative once loaded; before that the
-  // library's own value keeps the scrubber from collapsing to zero width.
-  const effectiveDuration = duration > 0 ? duration : (track?.duration ?? 0);
+  // Live position is deliberately NOT read here. `PlayerTransport` subscribes
+  // to it instead, so a progress tick re-renders the scrubber and waveform
+  // rather than this whole screen. See that component for the measurements.
+  const knownDuration = player.duration > 0 ? player.duration : (track?.duration ?? 0);
 
   const handleSeek = useCallback((seconds: number) => void player.seekTo(seconds), [player]);
 
@@ -159,23 +157,13 @@ export function PlayerScreen() {
             </IconButton>
           </View>
 
-          <Scrubber
-            position={position}
-            duration={effectiveDuration}
+          <PlayerTransport
+            peaks={peaks}
+            fallbackDuration={knownDuration}
             region={loop.region}
             onSeek={handleSeek}
+            onChangeRegion={loop.setRegion}
           />
-
-          <View className="mb-5 mt-3">
-            <WaveformView
-              peaks={peaks}
-              position={position}
-              duration={effectiveDuration}
-              region={loop.region}
-              onSeek={handleSeek}
-              onChangeRegion={loop.setRegion}
-            />
-          </View>
 
           <PlayerControls
             isPlaying={player.isPlaying}
@@ -190,7 +178,7 @@ export function PlayerScreen() {
           />
 
           <View className="mt-6">
-            <LoopPanel loop={loop} disabled={effectiveDuration <= 0} />
+            <LoopPanel loop={loop} disabled={knownDuration <= 0} />
           </View>
 
           <View className="mt-6">

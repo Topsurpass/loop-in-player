@@ -112,22 +112,46 @@ export function useLoopControls(): LoopControlsApi {
     if (region) void audioService.playLoopRegion(region.start);
   }, [region]);
 
-  return {
-    a,
-    b,
-    enabled,
-    region,
-    validation,
-    isSaved: currentTrackId != null && savedLoops[currentTrackId] != null,
-    nudgeSeconds,
-    setAAtPlayhead,
-    setBAtPlayhead,
-    setRegion,
-    nudge,
-    toggle,
-    clear,
-    save,
-    removeSaved,
-    playFromA,
-  };
+  const isSaved = currentTrackId != null && savedLoops[currentTrackId] != null;
+
+  // Memoised so the loop panel is not handed a brand new object ten times a
+  // second by the progress ticker re-rendering the player screen.
+  return useMemo(
+    () => ({
+      a,
+      b,
+      enabled,
+      region,
+      validation,
+      isSaved,
+      nudgeSeconds,
+      setAAtPlayhead,
+      setBAtPlayhead,
+      setRegion,
+      nudge,
+      toggle,
+      clear,
+      save,
+      removeSaved,
+      playFromA,
+    }),
+    [
+      a,
+      b,
+      enabled,
+      region,
+      validation,
+      isSaved,
+      nudgeSeconds,
+      setAAtPlayhead,
+      setBAtPlayhead,
+      setRegion,
+      nudge,
+      toggle,
+      clear,
+      save,
+      removeSaved,
+      playFromA,
+    ],
+  );
 }

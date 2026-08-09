@@ -1,6 +1,6 @@
-import { useCallback, useMemo, useState } from 'react';
+import { memo, useCallback, useMemo, useState } from 'react';
 import { View } from 'react-native';
-import { Canvas, Group, Path, Skia, rect, rrect } from '@shopify/react-native-skia';
+import { Canvas, Group, Path, Skia, rect, rrect, type SkPath } from '@shopify/react-native-skia';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import Animated, {
   runOnJS,
@@ -36,12 +36,18 @@ const BAR_GAP = 2;
  *
  * Bars are drawn once into a single Skia path and then recoloured by clipping:
  * the played portion and the loop region are the same geometry redrawn inside a
- * clip rect. That keeps a progress tick to three cheap draw calls rather than
- * rebuilding ninety-six rounded rects ten times a second.
+ * clip rect, rather than ninety-six rounded rects rebuilt per frame.
  *
- * Marker drags are animated entirely on the UI thread and only report back to
- * JS when the finger lifts. Calling into the store on every frame of a drag
- * would re-render the player at 60fps to move one line four pixels.
+ * Three separate things keep this off the critical path while audio plays:
+ *
+ * - The Skia layer is memoised (`WaveformCanvas`) and its played-portion clip is
+ *   snapped to whole bars, so it repaints when the playhead crosses a bar
+ *   instead of ten times a second.
+ * - The playhead is a plain view outside the canvas, so it still moves on every
+ *   tick without dragging a repaint along with it.
+ * - Marker and scrub drags run entirely on the UI thread and report back to JS
+ *   only when the finger lifts. Seeking per frame issued sixty exact seeks a
+ *   second and stalled the decoder.
  */
 export function WaveformView({
   peaks,
@@ -54,6 +60,8 @@ export function WaveformView({
 }: WaveformViewProps) {
   const colors = useThemeColors();
   const [width, setWidth] = useState(0);
+  /** Finger position while scrubbing. Null when not dragging. */
+  const [scrubSeconds, setScrubSeconds] = useState<number | null>(null);
 
   const secondsToX = useCallback(
     (seconds: number) => (duration > 0 ? clamp(seconds / duration, 0, 1) * width : 0),
@@ -85,37 +93,106 @@ export function WaveformView({
     return builder.build();
   }, [peaks, width, height]);
 
-  const playheadX = secondsToX(position);
+  // While dragging, follow the finger rather than the engine, which is still
+  // reporting the pre-seek position.
+  const playheadX = secondsToX(scrubSeconds ?? position);
   const regionStartX = region ? secondsToX(region.start) : 0;
   const regionEndX = region ? secondsToX(region.end) : 0;
   const hasRegion = region != null && regionEndX > regionStartX;
 
-  // Tint behind the bars marking the loop region.
-  const regionPath = useMemo(
-    () =>
-      hasRegion
-        ? Skia.Path.RRect(
-            rrect(rect(regionStartX, 0, regionEndX - regionStartX, height), radii.sm, radii.sm),
-          )
-        : null,
-    [hasRegion, regionStartX, regionEndX, height],
-  );
+
+  /**
+   * Played-portion clip, snapped to whole bars.
+   *
+   * The canvas used to repaint on every progress tick, ten times a second, and
+   * each repaint redraws ninety-six rounded rectangles three times over. That
+   * alone took the player screen from 60fps to about 4fps while playing, which
+   * is what made the app feel frozen while a loop ran.
+   *
+   * Snapping to bar boundaries costs nothing visually, because the bars are
+   * already the resolution of the drawing: a clip halfway through a bar looks
+   * identical to one at its edge. It changes only when the playhead crosses a
+   * bar, which for a three minute track is roughly once every two seconds
+   * rather than ten times a second. The playhead line itself is a plain view
+   * outside the canvas, so it still moves smoothly on every tick.
+   */
+  const playedWidth = useMemo(() => {
+    const barCount = peaks.length;
+    if (width <= 0 || barCount === 0 || duration <= 0) return 0;
+
+    const barWidth = Math.max(2, (width - BAR_GAP * (barCount - 1)) / barCount);
+    const played = clamp((scrubSeconds ?? position) / duration, 0, 1);
+    const bars = Math.round(played * barCount);
+    return bars <= 0 ? 0 : bars * (barWidth + BAR_GAP) - BAR_GAP;
+  }, [peaks.length, width, duration, scrubSeconds, position]);
 
   // Always true on native. False in a browser where CanvasKit could not load,
   // in which case the waveform degrades to plain views rather than throwing and
   // taking the player screen down with it.
   const canDrawWithSkia = isSkiaReady();
 
-  // `secondsFromX` is a worklet. The `xToSeconds` callback above cannot be used
-  // here: a useCallback closure lives on the JS runtime, and calling one from a
-  // gesture handler throws "Tried to synchronously call a Remote Function".
+  const commitSeek = useCallback(
+    (seconds: number) => {
+      setScrubSeconds(null);
+      onSeek(seconds);
+    },
+    [onSeek],
+  );
+
+  /**
+   * Scrub locally, seek once on release.
+   *
+   * Seeking on every pan frame issued sixty exact seeks a second, and an exact
+   * seek forces the decoder to re-sync. That saturated the audio pipeline and
+   * froze the app mid-drag. The playhead still tracks the finger, because the
+   * preview position is what gets drawn.
+   *
+   * `secondsFromX` is a worklet. The `xToSeconds` callback above cannot be used
+   * here: a useCallback closure lives on the JS runtime, and calling one from a
+   * gesture handler throws "Tried to synchronously call a Remote Function".
+   */
   const seekGesture = useMemo(
     () =>
       Gesture.Pan()
         .minDistance(0)
-        .onBegin((event) => runOnJS(onSeek)(secondsFromX(event.x, width, duration)))
-        .onUpdate((event) => runOnJS(onSeek)(secondsFromX(event.x, width, duration))),
-    [onSeek, width, duration],
+        .onBegin((event) => runOnJS(setScrubSeconds)(secondsFromX(event.x, width, duration)))
+        .onUpdate((event) => runOnJS(setScrubSeconds)(secondsFromX(event.x, width, duration)))
+        .onEnd((event) => runOnJS(commitSeek)(secondsFromX(event.x, width, duration)))
+        // Covers a cancelled gesture, which never reaches onEnd.
+        .onFinalize(() => runOnJS(setScrubSeconds)(null)),
+    [commitSeek, width, duration],
+  );
+
+  /*
+   * Marker commit handlers are memoised so the pan gestures below are not
+   * rebuilt on every progress tick. An inline arrow here gave each marker a new
+   * `onCommit` ten times a second, which rebuilt its `Gesture.Pan()` and made
+   * the gesture handler re-register that often while audio played.
+   */
+  const commitStart = useCallback(
+    (deltaX: number) => {
+      if (!region) return;
+      const nextStart = clamp(
+        xToSeconds(regionStartX + deltaX),
+        0,
+        region.end - MIN_LOOP_DURATION_SECONDS,
+      );
+      onChangeRegion({ start: nextStart, end: region.end });
+    },
+    [region, regionStartX, xToSeconds, onChangeRegion],
+  );
+
+  const commitEnd = useCallback(
+    (deltaX: number) => {
+      if (!region) return;
+      const nextEnd = clamp(
+        xToSeconds(regionEndX + deltaX),
+        region.start + MIN_LOOP_DURATION_SECONDS,
+        duration,
+      );
+      onChangeRegion({ start: region.start, end: nextEnd });
+    },
+    [region, regionEndX, duration, xToSeconds, onChangeRegion],
   );
 
   return (
@@ -128,24 +205,40 @@ export function WaveformView({
     >
       <GestureDetector gesture={seekGesture}>
         <View style={{ height }}>
+          {/*
+            The loop region tint is a plain view, not a Skia path. It is a solid
+            rounded rectangle, so Skia buys nothing, and drawing it through
+            CanvasKit killed the renderer process outright on web with no
+            JavaScript error to trace. Cheapest primitive that does the job.
+          */}
+          {hasRegion ? (
+            <View
+              style={{
+                pointerEvents: 'none',
+                position: 'absolute',
+                left: regionStartX,
+                top: 0,
+                width: regionEndX - regionStartX,
+                height,
+                borderRadius: radii.sm,
+                backgroundColor: colors.accent,
+                opacity: 0.12,
+              }}
+            />
+          ) : null}
+
           {canDrawWithSkia ? (
-            <Canvas style={{ width: '100%', height }}>
-              {/* Region tint sits behind the bars so it reads as a highlighted band. */}
-              {regionPath ? <Path path={regionPath} color={colors.accent} opacity={0.12} /> : null}
-
-              <Path path={barsPath} color={colors.borderStrong} />
-
-              <Group clip={rect(0, 0, Math.max(0, playheadX), height)}>
-                <Path path={barsPath} color={colors.primary} />
-              </Group>
-
-              {/* Region drawn last so it wins over the played colour inside the loop. */}
-              {hasRegion ? (
-                <Group clip={rect(regionStartX, 0, regionEndX - regionStartX, height)}>
-                  <Path path={barsPath} color={colors.accent} />
-                </Group>
-              ) : null}
-            </Canvas>
+            <WaveformCanvas
+              barsPath={barsPath}
+              height={height}
+              playedWidth={playedWidth}
+              regionStartX={regionStartX}
+              regionEndX={regionEndX}
+              hasRegion={hasRegion}
+              baseColor={colors.borderStrong}
+              playedColor={colors.primary}
+              regionColor={colors.accent}
+            />
           ) : (
             <FallbackBars
               peaks={peaks}
@@ -167,14 +260,7 @@ export function WaveformView({
             height={height}
             color={colors.accent}
             label="Loop start marker A"
-            onCommit={(deltaX) => {
-              const nextStart = clamp(
-                xToSeconds(regionStartX + deltaX),
-                0,
-                region.end - MIN_LOOP_DURATION_SECONDS,
-              );
-              onChangeRegion({ start: nextStart, end: region.end });
-            }}
+            onCommit={commitStart}
           />
           <MarkerHandle
             marker="end"
@@ -182,14 +268,7 @@ export function WaveformView({
             height={height}
             color={colors.accent}
             label="Loop end marker B"
-            onCommit={(deltaX) => {
-              const nextEnd = clamp(
-                xToSeconds(regionEndX + deltaX),
-                region.start + MIN_LOOP_DURATION_SECONDS,
-                duration,
-              );
-              onChangeRegion({ start: region.start, end: nextEnd });
-            }}
+            onCommit={commitEnd}
           />
         </>
       ) : null}
@@ -211,6 +290,56 @@ export function WaveformView({
     </View>
   );
 }
+
+interface WaveformCanvasProps {
+  barsPath: SkPath;
+  height: number;
+  /** Width of the played-colour clip, already snapped to a bar boundary. */
+  playedWidth: number;
+  regionStartX: number;
+  regionEndX: number;
+  hasRegion: boolean;
+  baseColor: string;
+  playedColor: string;
+  regionColor: string;
+}
+
+/**
+ * The Skia layer, memoised.
+ *
+ * Split out purely so it can be skipped. The player screen re-renders on every
+ * progress tick; without this boundary that dragged a full canvas repaint along
+ * with it. Every prop here is stable between ticks except `playedWidth`, which
+ * only moves when the playhead crosses a bar.
+ */
+const WaveformCanvas = memo(function WaveformCanvas({
+  barsPath,
+  height,
+  playedWidth,
+  regionStartX,
+  regionEndX,
+  hasRegion,
+  baseColor,
+  playedColor,
+  regionColor,
+}: WaveformCanvasProps) {
+  return (
+    <Canvas style={{ width: '100%', height }}>
+      <Path path={barsPath} color={baseColor} />
+
+      <Group clip={rect(0, 0, Math.max(0, playedWidth), height)}>
+        <Path path={barsPath} color={playedColor} />
+      </Group>
+
+      {/* Region drawn last so it wins over the played colour inside the loop. */}
+      {hasRegion ? (
+        <Group clip={rect(regionStartX, 0, regionEndX - regionStartX, height)}>
+          <Path path={barsPath} color={regionColor} />
+        </Group>
+      ) : null}
+    </Canvas>
+  );
+});
 
 /**
  * Plain-view waveform, used when Skia is unavailable.

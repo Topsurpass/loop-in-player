@@ -215,6 +215,33 @@ is invalid DOM that React rejects. Rows that carry their own controls (the track
 row's favourite toggle, the mini player's transport buttons) keep them as
 siblings rather than children. Worth remembering when adding a new row type.
 
+## Performance rules for the player screen
+
+The player is the only screen with something changing ten times a second, so it
+is the only one where re-render cost matters. Three rules, each learned from a
+measured regression:
+
+**Do not read live position above the transport.** `PlayerScreen` deliberately
+does not call `useProgress()`. `PlayerTransport` does, so a tick re-renders the
+scrubber and the waveform instead of the transport icons, speed chips, loop
+panel, artwork and gradients. Subscribing at screen level profiled at 22% of
+frame time inside `createElement` alone and ran the screen at 4.5fps while
+playing. Moving the subscription down took it to ~34-53fps. The mini player has
+always used this pattern, which is why the library screen never had the problem.
+
+**Do not repaint Skia finer than it can show.** The played-portion clip snaps to
+whole bars, so the canvas repaints when the playhead crosses a bar rather than
+on every tick. The canvas is also memoised (`WaveformCanvas`) so it can be
+skipped entirely.
+
+**Do not build gesture objects in render.** Marker `onCommit` handlers are
+`useCallback`ed. Inline arrows gave each marker a new handler ten times a
+second, rebuilding its `Gesture.Pan()` and re-registering the gesture that often.
+
+Measure before and after with a frame-time probe rather than guessing; two of
+the three fixes above were preceded by a plausible-sounding change that moved
+nothing.
+
 ## Troubleshooting
 
 **`libgbm.so.1: cannot open shared object file`** when starting the dev server.
@@ -242,6 +269,14 @@ Handled. `HTMLMediaElement.play()` returns a promise and expo-audio's web player
 does not await it, so a track change rejects it. `ExpoAudioEngine` installs a
 web-only, `AbortError`-only `unhandledrejection` guard; remove it once
 expo-audio handles its own play promise.
+
+**The browser tab dies with no JavaScript error** while using the loop. That
+signature, a renderer process vanishing with nothing in the console and no
+`crash` event, means CanvasKit aborted the WebAssembly module. It happened here
+by asking Skia for an 8px corner radius on a region rectangle only ~7px wide (a
+short loop on a long track). Solid rounded rectangles are drawn as plain views
+now, not Skia paths. If you add a Skia shape, clamp every corner radius to half
+the smaller side.
 
 **`[Worklets] Tried to synchronously call a Remote Function`** on a native
 build. Something inside a gesture callback or `useAnimatedStyle` is a plain JS
