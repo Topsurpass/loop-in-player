@@ -104,6 +104,7 @@ src/
 │   ├── audio-engine/      AudioEngine contract, expo-audio impl, LoopController,
 │   │                      and the AudioService singleton that owns playback
 │   ├── media-library/     platform-split scanning (see its README)
+│   ├── web-import/        in-app browser logic (see its README)
 │   ├── waveform/          WaveformProvider contract (see its README)
 │   └── storage/           AsyncStorage persistence wiring
 ├── stores/                Zustand: library, playback, loops, playlists, settings,
@@ -241,6 +242,16 @@ playable and is not. Saved loops and playlists *do* survive, keyed on a hash of
 filename and size, so re-picking the same file restores its loop. Making the
 audio itself durable means holding the bytes in IndexedDB and rebuilding object
 URLs on load; that would slot in behind the same `MediaLibraryStrategy` contract.
+
+**The in-app browser saves files a page links to, and nothing else.** It reads
+`<a href>` values, which is to say the downloads a site is already offering. It
+does not touch `<audio>` sources, media fragments or network traffic, so it does
+not extract streams from sites that do not publish downloads, and on a streaming
+site it finds nothing. Interception is also URL-only, because
+`onShouldStartLoadWithRequest` is answered synchronously and cannot wait on a
+request; "Find audio on this page" covers links the URL test cannot judge. Native
+only, since a page cannot embed and script a cross-origin site. See
+[`src/services/web-import/README.md`](src/services/web-import/README.md).
 
 **A scheduled track starts by itself only on a locked Android screen.** Android
 launches a full-screen intent directly when the screen is locked and degrades it

@@ -16,6 +16,8 @@ export type RootStackParamList = {
   Search: undefined;
   SavedLoops: undefined;
   Schedules: undefined;
+  /** In-app browser for downloading audio into the library. Native only. */
+  Browser: undefined;
   ScheduleEditor: { scheduleId?: string };
   PlaylistDetail: { playlistId: string };
   /** Album and artist detail share one screen, distinguished by `kind`. */

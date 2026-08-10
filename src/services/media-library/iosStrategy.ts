@@ -1,12 +1,7 @@
-import { Directory, File, Paths } from 'expo-file-system';
-
 import type { Track } from '../../types';
 import type { MediaLibraryStrategy, PermissionState, ScanProgress } from './contract';
-import { isSupportedAudioFile } from './metadata';
-import { getLibraryDirectory, importPickedFiles, toSandboxTrack } from './importFiles';
-
-/** Stop descending rather than following a pathological directory tree. */
-const MAX_SCAN_DEPTH = 6;
+import { importPickedFiles } from './importFiles';
+import { scanSandboxTracks } from './sandboxScan';
 
 /**
  * Sandbox backed scanning for iOS.
@@ -41,53 +36,10 @@ export class IosMediaLibraryStrategy implements MediaLibraryStrategy {
   }
 
   async scan(onProgress?: (progress: ScanProgress) => void): Promise<Track[]> {
-    const tracks: Track[] = [];
-    const seenUris = new Set<string>();
-
-    const files: File[] = [];
-    collectAudioFiles(getLibraryDirectory(), files, 0);
-    collectAudioFiles(new Directory(Paths.document), files, 0);
-
-    for (const file of files) {
-      if (seenUris.has(file.uri)) continue;
-      seenUris.add(file.uri);
-
-      // Duration comes from decoding the file, so the count climbs steadily
-      // rather than all at once. That is what the scan screen reports.
-      const track = await toSandboxTrack(file);
-      if (track) {
-        tracks.push(track);
-        onProgress?.({ found: tracks.length });
-      }
-    }
-
-    return tracks;
+    return scanSandboxTracks(onProgress);
   }
 
   async importFiles(): Promise<Track[]> {
     return importPickedFiles();
-  }
-}
-
-/** Depth limited recursive walk, collecting playable files. */
-function collectAudioFiles(directory: Directory, into: File[], depth: number): void {
-  if (depth > MAX_SCAN_DEPTH) return;
-  if (!directory.exists) return;
-
-  let entries: (Directory | File)[];
-  try {
-    entries = directory.list();
-  } catch (error) {
-    // An unreadable directory is skipped rather than failing the whole scan.
-    console.warn('[loopwave] could not list', directory.uri, error);
-    return;
-  }
-
-  for (const entry of entries) {
-    if (entry instanceof Directory) {
-      collectAudioFiles(entry, into, depth + 1);
-      continue;
-    }
-    if (isSupportedAudioFile(entry.name)) into.push(entry);
   }
 }

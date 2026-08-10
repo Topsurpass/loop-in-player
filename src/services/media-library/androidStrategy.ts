@@ -5,6 +5,7 @@ import type { MediaLibraryStrategy, PermissionState, ScanProgress } from './cont
 import { UNKNOWN_ALBUM, albumFromPath, isSupportedAudioFile, parseFilename } from './metadata';
 import { makeMediaStoreTrackId } from './trackId';
 import { importPickedFiles } from './importFiles';
+import { scanSandboxTracks } from './sandboxScan';
 
 /**
  * Assets fetched per page.
@@ -63,6 +64,23 @@ export class AndroidMediaLibraryStrategy implements MediaLibraryStrategy {
       onProgress?.({ found: tracks.length });
       after = page.endCursor;
       hasNextPage = page.hasNextPage;
+    }
+
+    // MediaStore does not index the app's private directory, so files that
+    // arrived through the document picker or the in-app browser are invisible
+    // to the loop above. Leaving them out would be silently destructive: a scan
+    // replaces the track list outright, so every imported and downloaded track
+    // would vanish on the next rescan, with the file still on disk and its
+    // saved loops orphaned.
+    const sandboxTracks = await scanSandboxTracks(onProgress, tracks.length);
+
+    // A sandbox file should never also be in MediaStore, but the two sources
+    // mint ids differently and a duplicate row would be worse than the check.
+    const seen = new Set(tracks.map((track) => track.id));
+    for (const track of sandboxTracks) {
+      if (seen.has(track.id)) continue;
+      seen.add(track.id);
+      tracks.push(track);
     }
 
     return tracks;

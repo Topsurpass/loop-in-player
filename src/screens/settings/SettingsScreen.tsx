@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState, type ReactNode } from 'react';
-import { Linking, Pressable, ScrollView, Switch, View } from 'react-native';
+import { Linking, Platform, Pressable, ScrollView, Switch, View } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import Constants from 'expo-constants';
@@ -7,6 +7,7 @@ import {
   AlarmClock,
   Database,
   FolderSearch,
+  Globe,
   Info,
   Moon,
   Repeat,
@@ -25,6 +26,7 @@ import { Card } from '../../components/ui/Card';
 import { Screen } from '../../components/ui/Screen';
 import { Text } from '../../components/ui/Text';
 import { MINI_PLAYER_HEIGHT } from '../../components/player/MiniPlayer';
+import { formatBytes } from '../../lib/utils/bytes';
 import { LOOP_NUDGE_OPTIONS, useSettingsStore } from '../../stores/useSettingsStore';
 import { useLibraryStore } from '../../stores/useLibraryStore';
 import { useLoopStore } from '../../stores/useLoopStore';
@@ -42,12 +44,6 @@ const THEME_OPTIONS: { value: ThemePreference; label: string; description: strin
   { value: 'light', label: 'Light', description: 'High contrast in daylight.' },
   { value: 'system', label: 'Match system', description: 'Follows your device setting.' },
 ];
-
-function formatBytes(bytes: number): string {
-  if (bytes < 1024) return `${bytes} B`;
-  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
-  return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
-}
 
 export function SettingsScreen() {
   const navigation = useNavigation<NativeStackNavigationProp<RootStackParamList>>();
@@ -161,6 +157,18 @@ export function SettingsScreen() {
         </SettingsGroup>
 
         <SettingsGroup title="Library">
+          {/*
+            Native only. A page cannot embed and script a cross-origin site, so
+            there would be nothing on web for the browser to download from.
+          */}
+          {Platform.OS !== 'web' ? (
+            <SettingsRow
+              icon={<Globe size={18} color={colors.primary} />}
+              label="Find music online"
+              description="Search and download without leaving LoopWave"
+              onPress={() => navigation.navigate('Browser')}
+            />
+          ) : null}
           <SettingsRow
             icon={<FolderSearch size={18} color={colors.primary} />}
             label="Rescan device"

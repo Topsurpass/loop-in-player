@@ -55,6 +55,17 @@ interface LibraryState extends HydrationSlice {
   setSort: (sort: TrackSort) => void;
   clearLibrary: () => void;
 
+  /**
+   * Add tracks that arrived outside a scan, such as a download.
+   *
+   * Merges on id rather than appending, so re-downloading a file that is
+   * already in the library refreshes the row instead of showing it twice.
+   * Overrides are re-applied for the same reason `completeScan` does it: the
+   * incoming track's title comes from its filename and would otherwise undo a
+   * rename.
+   */
+  addTracks: (tracks: Track[]) => void;
+
   /** Record a user-chosen title and/or artist for a track. */
   renameTrack: (trackId: TrackId, patch: TrackOverride) => void;
   /** Drop a track and every reference this store holds to it. */
@@ -122,6 +133,25 @@ export const useLibraryStore = create<LibraryState>()(
 
       clearLibrary: () =>
         set({ tracks: [], status: 'idle', scannedCount: 0, lastScanAt: null, error: null }),
+
+      addTracks: (incoming) =>
+        set((state) => {
+          if (incoming.length === 0) return {};
+
+          const replacing = new Set(incoming.map((track) => track.id));
+          const merged = [
+            ...state.tracks.filter((track) => !replacing.has(track.id)),
+            ...incoming,
+          ];
+
+          return {
+            tracks: applyOverrides(merged, state.nameOverrides),
+            // A library that was empty is now ready. Leaving it 'idle' would
+            // keep the "no music found" empty state up with tracks behind it.
+            status: 'ready',
+            scannedCount: merged.length,
+          };
+        }),
 
       renameTrack: (trackId, patch) =>
         set((state) => {

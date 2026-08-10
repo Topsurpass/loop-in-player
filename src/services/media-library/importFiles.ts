@@ -25,7 +25,7 @@ function sanitizeFilename(name: string): string {
  * Pick a name that does not collide with a file already imported.
  * "Song.mp3" becomes "Song (2).mp3" rather than overwriting.
  */
-function uniqueDestination(directory: Directory, filename: string): File {
+export function uniqueDestination(directory: Directory, filename: string): File {
   const safe = sanitizeFilename(filename);
   const extension = getExtension(safe);
   const suffix = extension ? `.${extension}` : '';

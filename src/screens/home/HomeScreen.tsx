@@ -1,8 +1,8 @@
 import { useCallback, useMemo, useState } from 'react';
-import { FlatList, Pressable, ScrollView, View } from 'react-native';
+import { FlatList, Platform, Pressable, ScrollView, View } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
-import { ArrowDownUp, Disc3, FolderPlus, Heart, Search, Users } from 'lucide-react-native';
+import { ArrowDownUp, Disc3, FolderPlus, Globe, Heart, Search, Users } from 'lucide-react-native';
 
 import type { Track, TrackSortKey } from '../../types';
 import { Artwork } from '../../components/library/Artwork';
@@ -145,6 +145,18 @@ export function HomeScreen() {
           ) : null}
         </View>
 
+        {/*
+          Native only: a page cannot embed and script a cross-origin site, so
+          there is nothing on web for the in-app browser to download from.
+        */}
+        {Platform.OS !== 'web' ? (
+          <IconButton
+            accessibilityLabel="Find music online"
+            onPress={() => navigation.navigate('Browser')}
+          >
+            <Globe size={19} color={colors.textSecondary} />
+          </IconButton>
+        ) : null}
         <IconButton
           accessibilityLabel="Open search"
           onPress={() => navigation.navigate('Search')}
