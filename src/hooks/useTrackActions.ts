@@ -13,6 +13,7 @@ import {
 import { useLibraryStore } from '../stores/useLibraryStore';
 import { useLoopStore } from '../stores/useLoopStore';
 import { usePlaylistStore } from '../stores/usePlaylistStore';
+import { useScheduleStore } from '../stores/useScheduleStore';
 
 export interface RenameInput {
   title: string;
@@ -110,6 +111,7 @@ export function useTrackActions(): TrackActionsApi {
     useLibraryStore.getState().migrateTrackId(track.id, toId, replacement);
     useLoopStore.getState().migrateSaved(track.id, toId);
     usePlaylistStore.getState().migrateTrackId(track.id, toId);
+    useScheduleStore.getState().migrateTrackId(track.id, toId);
     audioService.replaceTrackId(track.id, toId);
 
     // Applied against the new id, so the displayed name is exactly what was
@@ -129,6 +131,7 @@ export function useTrackActions(): TrackActionsApi {
       useLibraryStore.getState().removeTrack(track.id);
       useLoopStore.getState().removeSaved(track.id);
       usePlaylistStore.getState().purgeTrack(track.id);
+      useScheduleStore.getState().purgeTrack(track.id);
     };
 
     if (!capabilities.canDeleteFile) {

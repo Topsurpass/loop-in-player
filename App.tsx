@@ -13,11 +13,13 @@ import { ThemeProvider, useAppTheme } from './src/theme/ThemeProvider';
 import { useAppFonts } from './src/theme/useAppFonts';
 import { audioService } from './src/services/audio-engine';
 import { prepareSkia } from './src/lib/skia/prepareSkia';
+import { useScheduler } from './src/hooks/useScheduler';
 import { useLibraryStore } from './src/stores/useLibraryStore';
 import { useLoopStore } from './src/stores/useLoopStore';
 import { useOnboardingStore } from './src/stores/useOnboardingStore';
 import { usePlaybackStore } from './src/stores/usePlaybackStore';
 import { usePlaylistStore } from './src/stores/usePlaylistStore';
+import { useScheduleStore } from './src/stores/useScheduleStore';
 import { useSettingsStore } from './src/stores/useSettingsStore';
 
 // Hold the native splash until the JS splash is ready to take over, so there is
@@ -41,14 +43,18 @@ function useStoresHydrated(): boolean {
   const loops = useLoopStore((state) => state.hasHydrated);
   const playlists = usePlaylistStore((state) => state.hasHydrated);
   const playback = usePlaybackStore((state) => state.hasHydrated);
+  const schedules = useScheduleStore((state) => state.hasHydrated);
 
-  return settings && onboarding && library && loops && playlists && playback;
+  return settings && onboarding && library && loops && playlists && playback && schedules;
 }
 
 function AppContent() {
   const { name: themeName, colors } = useAppTheme();
   const { fontsLoaded, fontError } = useAppFonts();
   const hydrated = useStoresHydrated();
+
+  // Scheduled playback only starts once the saved schedules have loaded.
+  useScheduler(hydrated);
 
   const [splashFinished, setSplashFinished] = useState(false);
   const [nativeSplashHidden, setNativeSplashHidden] = useState(false);

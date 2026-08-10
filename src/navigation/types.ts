@@ -15,6 +15,8 @@ export type RootStackParamList = {
   Player: undefined;
   Search: undefined;
   SavedLoops: undefined;
+  Schedules: undefined;
+  ScheduleEditor: { scheduleId?: string };
   PlaylistDetail: { playlistId: string };
   /** Album and artist detail share one screen, distinguished by `kind`. */
   Collection: { kind: 'album' | 'artist' | 'favourites'; value: string };

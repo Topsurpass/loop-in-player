@@ -4,6 +4,7 @@ import { useNavigation } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import Constants from 'expo-constants';
 import {
+  AlarmClock,
   Database,
   FolderSearch,
   Info,
@@ -29,6 +30,7 @@ import { useLibraryStore } from '../../stores/useLibraryStore';
 import { useLoopStore } from '../../stores/useLoopStore';
 import { useOnboardingStore } from '../../stores/useOnboardingStore';
 import { useLibraryScan } from '../../hooks/useLibraryScan';
+import { useScheduleStore } from '../../stores/useScheduleStore';
 import { clearAllPersistedState, getPersistedStorageSize } from '../../services/storage/persist';
 import { mediaLibrary } from '../../services/media-library';
 import { spacing } from '../../theme/tokens';
@@ -56,6 +58,7 @@ export function SettingsScreen() {
   const trackCount = useLibraryStore((state) => state.tracks.length);
   const savedLoopCount = Object.keys(useLoopStore((state) => state.savedLoops)).length;
   const { scan } = useLibraryScan();
+  const scheduleCount = useScheduleStore((state) => state.schedules.length);
 
   const [themeSheetOpen, setThemeSheetOpen] = useState(false);
   const [nudgeSheetOpen, setNudgeSheetOpen] = useState(false);
@@ -144,6 +147,16 @@ export function SettingsScreen() {
                 thumbColor={colors.textPrimary}
               />
             }
+          />
+        </SettingsGroup>
+
+        <SettingsGroup title="Scheduling">
+          <SettingsRow
+            icon={<AlarmClock size={18} color={colors.accent} />}
+            label="Scheduled playback"
+            description="Start a track or a set at a chosen time"
+            value={scheduleCount > 0 ? String(scheduleCount) : undefined}
+            onPress={() => navigation.navigate('Schedules')}
           />
         </SettingsGroup>
 

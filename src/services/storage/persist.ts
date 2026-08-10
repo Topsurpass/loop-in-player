@@ -26,6 +26,7 @@ export const StorageKeys = {
   playlists: `${STORAGE_PREFIX}:playlists`,
   playback: `${STORAGE_PREFIX}:playback`,
   search: `${STORAGE_PREFIX}:search`,
+  schedules: `${STORAGE_PREFIX}:schedules`,
 } as const;
 
 export type StorageKey = (typeof StorageKeys)[keyof typeof StorageKeys];

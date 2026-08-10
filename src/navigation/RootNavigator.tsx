@@ -11,6 +11,8 @@ import { ScanScreen } from '../screens/scan/ScanScreen';
 import { PlayerScreen } from '../screens/player/PlayerScreen';
 import { SearchScreen } from '../screens/search/SearchScreen';
 import { SavedLoopsScreen } from '../screens/saved-loops/SavedLoopsScreen';
+import { SchedulesScreen } from '../screens/schedules/SchedulesScreen';
+import { ScheduleEditorScreen } from '../screens/schedules/ScheduleEditorScreen';
 import { PlaylistDetailScreen } from '../screens/playlist-detail/PlaylistDetailScreen';
 import { CollectionScreen } from '../screens/collection/CollectionScreen';
 import { TabNavigator } from './TabNavigator';
@@ -80,6 +82,8 @@ export function RootNavigator() {
           options={{ animation: 'fade_from_bottom' }}
         />
         <Stack.Screen name="SavedLoops" component={SavedLoopsScreen} />
+        <Stack.Screen name="Schedules" component={SchedulesScreen} />
+        <Stack.Screen name="ScheduleEditor" component={ScheduleEditorScreen} />
         <Stack.Screen name="PlaylistDetail" component={PlaylistDetailScreen} />
         <Stack.Screen name="Collection" component={CollectionScreen} />
       </Stack.Navigator>
