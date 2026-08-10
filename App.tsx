@@ -13,6 +13,7 @@ import { ThemeProvider, useAppTheme } from './src/theme/ThemeProvider';
 import { useAppFonts } from './src/theme/useAppFonts';
 import { audioService } from './src/services/audio-engine';
 import { prepareSkia } from './src/lib/skia/prepareSkia';
+import { useRemoteCommands } from './src/hooks/useRemoteCommands';
 import { useScheduler } from './src/hooks/useScheduler';
 import { useLibraryStore } from './src/stores/useLibraryStore';
 import { useLoopStore } from './src/stores/useLoopStore';
@@ -55,6 +56,9 @@ function AppContent() {
 
   // Scheduled playback only starts once the saved schedules have loaded.
   useScheduler(hydrated);
+
+  // Next / previous on the lock screen, headset and car head unit.
+  useRemoteCommands();
 
   const [splashFinished, setSplashFinished] = useState(false);
   const [nativeSplashHidden, setNativeSplashHidden] = useState(false);

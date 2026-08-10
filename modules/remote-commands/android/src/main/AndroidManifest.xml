@@ -1,0 +1,8 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+  <!--
+    The receiver is registered in code rather than declared here, because it is
+    only useful while the JS runtime is alive to handle the event. A manifest
+    receiver would be started by the system after the app had gone, with nothing
+    to deliver to.
+  -->
+</manifest>

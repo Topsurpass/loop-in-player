@@ -1,0 +1,273 @@
+diff --git a/node_modules/expo-audio/android/src/main/java/expo/modules/audio/service/AudioControlsService.kt b/node_modules/expo-audio/android/src/main/java/expo/modules/audio/service/AudioControlsService.kt
+index 196a5d5..86a733d 100644
+--- a/node_modules/expo-audio/android/src/main/java/expo/modules/audio/service/AudioControlsService.kt
++++ b/node_modules/expo-audio/android/src/main/java/expo/modules/audio/service/AudioControlsService.kt
+@@ -90,6 +90,11 @@ class AudioControlsService : MediaSessionService() {
+ 
+         ACTION_SEEK_FORWARD -> currentPlayerRef.seekTo(currentPlayerRef.currentPosition + SEEK_INTERVAL_MS)
+         ACTION_SEEK_BACKWARD -> currentPlayerRef.seekTo(currentPlayerRef.currentPosition - SEEK_INTERVAL_MS)
++
++        // LoopWave patch: the pre-Android-13 notification buttons, which are
++        // plain PendingIntents rather than session commands.
++        ACTION_SKIP_NEXT -> emitRemoteCommand(COMMAND_NEXT)
++        ACTION_SKIP_PREVIOUS -> emitRemoteCommand(COMMAND_PREVIOUS)
+       }
+     }
+ 
+@@ -189,20 +194,18 @@ class AudioControlsService : MediaSessionService() {
+ 
+     // Older Android system UI expects explicit notification actions for transport controls.
+     if (Build.VERSION.SDK_INT <= Build.VERSION_CODES.S_V2) {
+-      val compactViewIndices = mutableListOf<Int>()
+-      var currentIndex = 0
+-
+-      if (currentOptions?.showSeekBackward == true) {
+-        builder.addAction(
+-          NotificationCompat.Action(
+-            androidx.media3.session.R.drawable.media3_icon_skip_back,
+-            "Seek Backward",
+-            buildActionPendingIntent(ACTION_SEEK_BACKWARD)
+-          )
++      // LoopWave patch: previous / play-pause / next occupy the collapsed view,
++      // matching the slot layout used on Android 13 and up. Adding them first
++      // means the compact indices are always 0, 1, 2 and no longer depend on
++      // which seek buttons happen to be enabled. The seek actions follow and
++      // show up when the notification is expanded.
++      builder.addAction(
++        NotificationCompat.Action(
++          androidx.media3.session.R.drawable.media3_icon_previous,
++          "Previous",
++          buildActionPendingIntent(ACTION_SKIP_PREVIOUS)
+         )
+-        compactViewIndices.add(currentIndex)
+-        currentIndex++
+-      }
++      )
+ 
+       builder.addAction(
+         NotificationCompat.Action(
+@@ -215,8 +218,24 @@ class AudioControlsService : MediaSessionService() {
+           buildActionPendingIntent(if (session.player.isPlaying) ACTION_PAUSE else ACTION_PLAY)
+         )
+       )
+-      compactViewIndices.add(currentIndex)
+-      currentIndex++
++
++      builder.addAction(
++        NotificationCompat.Action(
++          androidx.media3.session.R.drawable.media3_icon_next,
++          "Next",
++          buildActionPendingIntent(ACTION_SKIP_NEXT)
++        )
++      )
++
++      if (currentOptions?.showSeekBackward == true) {
++        builder.addAction(
++          NotificationCompat.Action(
++            androidx.media3.session.R.drawable.media3_icon_skip_back,
++            "Seek Backward",
++            buildActionPendingIntent(ACTION_SEEK_BACKWARD)
++          )
++        )
++      }
+ 
+       if (currentOptions?.showSeekForward == true) {
+         builder.addAction(
+@@ -226,10 +245,9 @@ class AudioControlsService : MediaSessionService() {
+             buildActionPendingIntent(ACTION_SEEK_FORWARD)
+           )
+         )
+-        compactViewIndices.add(currentIndex)
+       }
+ 
+-      style.setShowActionsInCompactView(*compactViewIndices.toIntArray())
++      style.setShowActionsInCompactView(0, 1, 2)
+     }
+ 
+     builder.setStyle(style)
+@@ -240,17 +258,21 @@ class AudioControlsService : MediaSessionService() {
+     val session = mediaSession ?: return
+     val mediaButtons = mutableListOf<CommandButton>()
+ 
+-    // Add seek backward button if enabled
+-    if (currentOptions?.showSeekBackward == true) {
+-      mediaButtons.add(
+-        CommandButton.Builder(CommandButton.ICON_SKIP_BACK_10)
+-          .setDisplayName("Seek Backward")
+-          .setEnabled(true)
+-          .setSessionCommand(SessionCommand(ACTION_SEEK_BACKWARD, Bundle.EMPTY))
+-          .setSlots(CommandButton.SLOT_BACK)
+-          .build()
+-      )
+-    }
++    // LoopWave patch: track navigation takes the two slots either side of
++    // play/pause, which is where every other music app puts it and what the
++    // collapsed shade has room for. The seek buttons keep working but move to
++    // the overflow, so both sets stay reachable instead of trading one for the
++    // other. These are player commands, not session commands, so a press from
++    // the shade, the lock screen, a car head unit or a headset all arrive by the
++    // same route through the wrapped player.
++    mediaButtons.add(
++      CommandButton.Builder(CommandButton.ICON_PREVIOUS)
++        .setDisplayName("Previous")
++        .setEnabled(true)
++        .setPlayerCommand(Player.COMMAND_SEEK_TO_PREVIOUS)
++        .setSlots(CommandButton.SLOT_BACK)
++        .build()
++    )
+ 
+     // Add play/pause button (always present)
+     mediaButtons.add(
+@@ -262,6 +284,27 @@ class AudioControlsService : MediaSessionService() {
+         .build()
+     )
+ 
++    mediaButtons.add(
++      CommandButton.Builder(CommandButton.ICON_NEXT)
++        .setDisplayName("Next")
++        .setEnabled(true)
++        .setPlayerCommand(Player.COMMAND_SEEK_TO_NEXT)
++        .setSlots(CommandButton.SLOT_FORWARD)
++        .build()
++    )
++
++    // Add seek backward button if enabled
++    if (currentOptions?.showSeekBackward == true) {
++      mediaButtons.add(
++        CommandButton.Builder(CommandButton.ICON_SKIP_BACK_10)
++          .setDisplayName("Seek Backward")
++          .setEnabled(true)
++          .setSessionCommand(SessionCommand(ACTION_SEEK_BACKWARD, Bundle.EMPTY))
++          .setSlots(CommandButton.SLOT_OVERFLOW)
++          .build()
++      )
++    }
++
+     // Add seek forward button if enabled
+     if (currentOptions?.showSeekForward == true) {
+       mediaButtons.add(
+@@ -269,7 +312,7 @@ class AudioControlsService : MediaSessionService() {
+           .setDisplayName("Seek Forward")
+           .setEnabled(true)
+           .setSessionCommand(SessionCommand(ACTION_SEEK_FORWARD, Bundle.EMPTY))
+-          .setSlots(CommandButton.SLOT_FORWARD)
++          .setSlots(CommandButton.SLOT_OVERFLOW)
+           .build()
+       )
+     }
+@@ -320,18 +363,64 @@ class AudioControlsService : MediaSessionService() {
+     postOrStartForegroundNotification(startInForegroundRequired)
+   }
+ 
++  /**
++   * LoopWave patch: broadcast a track-navigation press so JS can act on it.
++   *
++   * The queue lives in JS, so nothing here can pick the next track. The intent
++   * is restricted to this package, and the only listener is LoopWave's
++   * remote-commands module, which registers its receiver NOT_EXPORTED.
++   */
++  private fun emitRemoteCommand(command: String) {
++    sendBroadcast(
++      Intent(ACTION_REMOTE_COMMAND)
++        .setPackage(packageName)
++        .putExtra(EXTRA_COMMAND, command)
++    )
++  }
++
+   private fun resolveSessionPlayer(player: AudioPlayer, options: AudioLockScreenOptions?): Player {
+     val isLive = options?.isLiveStream ?: player.isLive
+-    if (!isLive) {
+-      return player.ref
+-    }
+ 
++    // LoopWave patch: upstream only wraps live streams and hands back the raw
++    // ExoPlayer otherwise. Wrapping unconditionally is what lets the four track
++    // commands exist on a single-item player: they are answered here rather than
++    // by moving an ExoPlayer playlist that was never populated.
+     return object : ForwardingPlayer(player.ref) {
+       override fun getAvailableCommands(): Player.Commands {
+-        return super.getAvailableCommands().buildUpon()
+-          .remove(Player.COMMAND_SEEK_IN_CURRENT_MEDIA_ITEM)
+-          .build()
++        val commands = super.getAvailableCommands().buildUpon()
++          .add(Player.COMMAND_SEEK_TO_NEXT)
++          .add(Player.COMMAND_SEEK_TO_PREVIOUS)
++          .add(Player.COMMAND_SEEK_TO_NEXT_MEDIA_ITEM)
++          .add(Player.COMMAND_SEEK_TO_PREVIOUS_MEDIA_ITEM)
++
++        if (isLive) {
++          commands.remove(Player.COMMAND_SEEK_IN_CURRENT_MEDIA_ITEM)
++        }
++
++        return commands.build()
+       }
++
++      // ForwardingPlayer answers this from the wrapped player rather than from
++      // getAvailableCommands, so overriding one without the other would leave
++      // the session believing the commands are unavailable and swallowing them.
++      override fun isCommandAvailable(command: Int): Boolean =
++        availableCommands.contains(command)
++
++      // The system greys out a track button when the player says there is
++      // nothing on that side. The real answer is in the JS queue, and reporting
++      // false here would hide the buttons this patch exists to add. JS decides
++      // what a press means, including doing nothing at the end of a queue.
++      override fun hasNextMediaItem(): Boolean = true
++
++      override fun hasPreviousMediaItem(): Boolean = true
++
++      override fun seekToNext() = emitRemoteCommand(COMMAND_NEXT)
++
++      override fun seekToNextMediaItem() = emitRemoteCommand(COMMAND_NEXT)
++
++      override fun seekToPrevious() = emitRemoteCommand(COMMAND_PREVIOUS)
++
++      override fun seekToPreviousMediaItem() = emitRemoteCommand(COMMAND_PREVIOUS)
+     }
+   }
+ 
+@@ -559,6 +648,16 @@ class AudioControlsService : MediaSessionService() {
+     const val ACTION_SEEK_FORWARD = "expo.modules.audio.action.SEEK_FORWARD"
+     const val ACTION_SEEK_BACKWARD = "expo.modules.audio.action.SEEK_BACKWARD"
+ 
++    // LoopWave patch. These must stay in step with the constants in
++    // modules/remote-commands/android/.../RemoteCommandsModule.kt; the two sides
++    // share nothing but these strings.
++    const val ACTION_SKIP_NEXT = "expo.modules.audio.action.SKIP_NEXT"
++    const val ACTION_SKIP_PREVIOUS = "expo.modules.audio.action.SKIP_PREVIOUS"
++    const val ACTION_REMOTE_COMMAND = "expo.modules.audio.REMOTE_COMMAND"
++    const val EXTRA_COMMAND = "command"
++    const val COMMAND_NEXT = "next"
++    const val COMMAND_PREVIOUS = "previous"
++
+     const val SEEK_INTERVAL_MS = 10000L
+   }
+ }
+diff --git a/node_modules/expo-audio/android/src/main/java/expo/modules/audio/service/AudioMediaSessionCallback.kt b/node_modules/expo-audio/android/src/main/java/expo/modules/audio/service/AudioMediaSessionCallback.kt
+index 839aaef..26f8b30 100644
+--- a/node_modules/expo-audio/android/src/main/java/expo/modules/audio/service/AudioMediaSessionCallback.kt
++++ b/node_modules/expo-audio/android/src/main/java/expo/modules/audio/service/AudioMediaSessionCallback.kt
+@@ -24,11 +24,18 @@ class AudioMediaSessionCallback : MediaSession.Callback {
+             .add(Player.COMMAND_SEEK_IN_CURRENT_MEDIA_ITEM)
+             .add(Player.COMMAND_SEEK_FORWARD)
+             .add(Player.COMMAND_SEEK_BACK)
+-            // Remove track navigation commands
+-            .remove(Player.COMMAND_SEEK_TO_PREVIOUS_MEDIA_ITEM)
+-            .remove(Player.COMMAND_SEEK_TO_NEXT_MEDIA_ITEM)
+-            .remove(Player.COMMAND_SEEK_TO_PREVIOUS)
+-            .remove(Player.COMMAND_SEEK_TO_NEXT)
++            // LoopWave patch: keep track navigation. Upstream removes these
++            // because one AudioPlayer holds one media item and has nothing to
++            // step to. LoopWave's queue lives in JS, and the session player is
++            // wrapped (see AudioControlsService.resolveSessionPlayer) so these
++            // four commands are forwarded there instead of moving an ExoPlayer
++            // playlist. Advertising them is what makes hardware and Bluetooth
++            // media keys reach the app at all: the system turns KEYCODE_MEDIA_NEXT
++            // into COMMAND_SEEK_TO_NEXT_MEDIA_ITEM and drops it if unavailable.
++            .add(Player.COMMAND_SEEK_TO_PREVIOUS_MEDIA_ITEM)
++            .add(Player.COMMAND_SEEK_TO_NEXT_MEDIA_ITEM)
++            .add(Player.COMMAND_SEEK_TO_PREVIOUS)
++            .add(Player.COMMAND_SEEK_TO_NEXT)
+             .build()
+         )
+         .setAvailableSessionCommands(

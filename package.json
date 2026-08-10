@@ -49,6 +49,7 @@
     "@types/react": "~19.2.2",
     "babel-preset-expo": "^57.0.6",
     "jest": "^29.7.0",
+    "patch-package": "^8.0.1",
     "prettier": "^3.9.6",
     "tailwindcss": "^3.4.19",
     "ts-jest": "^29.4.12",
@@ -66,7 +67,8 @@
     "doctor": "npx expo-doctor",
     "web:assets": "node scripts/copy-canvaskit.mjs",
     "web": "npm run web:assets && expo start --web",
-    "build:web": "npm run web:assets && expo export --platform web"
+    "build:web": "npm run web:assets && expo export --platform web",
+    "postinstall": "patch-package"
   },
   "private": true
 }

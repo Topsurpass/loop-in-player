@@ -114,6 +114,12 @@ src/
 ├── hooks/                 useAudioPlayer, useLoopControls, useProgress, ...
 ├── lib/                   pure utilities (fuzzy search, time, math, collections)
 └── theme/                 tokens, ThemeProvider, fonts
+
+modules/
+└── remote-commands/       lock screen next/prev (see its README)
+
+patches/
+└── expo-audio+57.0.3.patch  Android media session, for the above
 ```
 
 ### Some decisions and why
@@ -233,6 +239,15 @@ playable and is not. Saved loops and playlists *do* survive, keyed on a hash of
 filename and size, so re-picking the same file restores its loop. Making the
 audio itself durable means holding the bytes in IndexedDB and rebuilding object
 URLs on load; that would slot in behind the same `MediaLibraryStrategy` contract.
+
+**Lock-screen next/previous needs a dev build, not Expo Go.** The buttons come
+from a local native module and, on Android, a patch to expo-audio's media
+session, neither of which exists in the prebuilt Expo Go binary. Everything
+degrades to a no-op there rather than failing, so the app still runs; the buttons
+are simply absent. See
+[`modules/remote-commands/README.md`](modules/remote-commands/README.md) for why
+the two platforms need different amounts of help, and note that the Swift and
+Kotlin have not been compiled in this environment.
 
 **Background playback does not apply on web.** Browsers suspend timers in
 backgrounded tabs, so the loop pauses with them. Lock-screen metadata goes
