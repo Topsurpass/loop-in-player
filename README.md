@@ -116,10 +116,12 @@ src/
 └── theme/                 tokens, ThemeProvider, fonts
 
 modules/
-└── remote-commands/       lock screen next/prev (see its README)
+├── remote-commands/       lock screen next/prev (see its README)
+└── alarm-permissions/     whether schedules will fire on time (see its README)
 
 patches/
-└── expo-audio+57.0.3.patch  Android media session, for the above
+├── expo-audio+57.0.3.patch          Android media session, for the above
+└── expo-notifications+57.0.9.patch  full screen intent for scheduled playback
 ```
 
 ### Some decisions and why
@@ -239,6 +241,16 @@ playable and is not. Saved loops and playlists *do* survive, keyed on a hash of
 filename and size, so re-picking the same file restores its loop. Making the
 audio itself durable means holding the bytes in IndexedDB and rebuilding object
 URLs on load; that would slot in behind the same `MediaLibraryStrategy` contract.
+
+**A scheduled track starts by itself only on a locked Android screen.** Android
+launches a full-screen intent directly when the screen is locked and degrades it
+to a heads-up notification when it is not, so a schedule that fires while you are
+using the phone still needs a tap. On iOS the tap is always required: iOS will
+not launch an app into the background to play audio, and no Expo API changes
+that. Two Android settings also decide whether schedules run on the minute at
+all; LoopWave checks both and says so on the Schedules screen rather than
+failing quietly. See
+[`modules/alarm-permissions/README.md`](modules/alarm-permissions/README.md).
 
 **Lock-screen next/previous needs a dev build, not Expo Go.** The buttons come
 from a local native module and, on Android, a patch to expo-audio's media

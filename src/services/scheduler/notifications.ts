@@ -7,14 +7,27 @@ import { nextOccurrence } from './recurrence';
 export const SCHEDULE_NOTIFICATION_KEY = 'loopwaveScheduleId';
 
 /**
+ * Marks the notification as an alarm for the Android side.
+ *
+ * Read by the patch in `patches/expo-notifications+57.0.9.patch`, which turns
+ * it into a full screen intent so a locked phone starts playing without a tap.
+ * Both sides must agree on this string; nothing else connects them.
+ */
+export const ALARM_NOTIFICATION_KEY = 'loopwaveAlarm';
+
+/**
  * Notifications for scheduled playback.
  *
  * A notification is the only cross-platform way to reach the user at a chosen
  * time. It cannot start audio by itself: iOS will not launch an app into the
  * background to play something, and no Expo API can either. Tapping the
- * notification opens LoopWave, which then starts the schedule. On Android the
- * native alarm module can do it without the tap; the notification is what makes
- * the feature work on iOS at all, and the fallback if the alarm is denied.
+ * notification opens LoopWave, which then starts the schedule.
+ *
+ * On Android the tap is avoidable. `ALARM_NOTIFICATION_KEY` turns this into a
+ * full screen intent, which the system launches by itself on a locked screen,
+ * so the music starts with nothing to press. Same PendingIntent as the tap, so
+ * both arrive at the same handler. On an unlocked screen a full screen intent
+ * degrades to a heads up notification by definition, and the tap comes back.
  *
  * Repeating schedules become one weekly notification per selected day, because
  * `WEEKLY` matches a single weekday. Seven separate notifications is a little
@@ -65,7 +78,10 @@ function contentFor(schedule: PlaybackSchedule): Notifications.NotificationConte
       count === 1
         ? 'Tap to start playing.'
         : `Tap to start playing ${count} tracks.`,
-    data: { [SCHEDULE_NOTIFICATION_KEY]: schedule.id },
+    data: {
+      [SCHEDULE_NOTIFICATION_KEY]: schedule.id,
+      [ALARM_NOTIFICATION_KEY]: true,
+    },
     sound: true,
   };
 }

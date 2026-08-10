@@ -5,6 +5,7 @@ import type { NativeStackNavigationProp } from "@react-navigation/native-stack";
 import { AlarmClock, Plus, Repeat } from "lucide-react-native";
 
 import type { PlaybackSchedule } from "../../types";
+import { AlarmWarningCard } from "../../components/schedules/AlarmWarningCard";
 import { EmptyState } from "../../components/feedback/EmptyState";
 import { EmptyShelfIllustration } from "../../components/onboarding/Illustrations";
 import { Card } from "../../components/ui/Card";
@@ -14,6 +15,7 @@ import { ScreenHeader } from "../../components/ui/ScreenHeader";
 import { Text } from "../../components/ui/Text";
 import { MINI_PLAYER_HEIGHT } from "../../components/player/MiniPlayer";
 import { describeRecurrence, nextOccurrence } from "../../services/scheduler";
+import { useAlarmWarnings } from "../../hooks/useAlarmWarnings";
 import { useScheduleStore } from "../../stores/useScheduleStore";
 import { useTrackIndex } from "../../stores/librarySelectors";
 import { spacing } from "../../theme/tokens";
@@ -41,6 +43,10 @@ export function SchedulesScreen() {
 
 	const schedules = useScheduleStore((state) => state.schedules);
 	const index = useTrackIndex();
+
+	const { warnings, openSettingsFor } = useAlarmWarnings(
+		schedules.some((schedule) => schedule.enabled),
+	);
 
 	const ordered = useMemo(
 		() =>
@@ -188,6 +194,23 @@ export function SchedulesScreen() {
 				data={ordered}
 				keyExtractor={(item) => item.id}
 				renderItem={renderSchedule}
+				// Above the list rather than inside it: the warning is about
+				// every schedule, and repeating it per row would be noise.
+				ListHeaderComponent={
+					warnings.length > 0 ? (
+						<View>
+							{warnings.map((warning) => (
+								<AlarmWarningCard
+									key={warning.kind}
+									warning={warning}
+									onPress={() =>
+										openSettingsFor(warning.kind)
+									}
+								/>
+							))}
+						</View>
+					) : null
+				}
 				contentContainerStyle={{
 					paddingBottom: MINI_PLAYER_HEIGHT + spacing.xl,
 				}}

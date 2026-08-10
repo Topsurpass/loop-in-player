@@ -1,0 +1,17 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+  <!--
+    Both permissions are declared here rather than in app.json, so they travel
+    with the module that reads them and cannot drift apart from it.
+
+    SCHEDULE_EXACT_ALARM is user-grantable and revocable from Android 12. Without
+    it expo-notifications silently falls back to an inexact alarm, which can
+    arrive minutes late with nothing to indicate it.
+
+    USE_FULL_SCREEN_INTENT is what lets a scheduled track start on a locked
+    screen without a tap. It is granted by default below Android 14; from 14 the
+    system reserves automatic grants for calling and alarm clock apps, and a
+    music player has to ask.
+  -->
+  <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" />
+  <uses-permission android:name="android.permission.USE_FULL_SCREEN_INTENT" />
+</manifest>

@@ -1,0 +1,49 @@
+diff --git a/node_modules/expo-notifications/android/src/main/java/expo/modules/notifications/notifications/presentation/builders/ExpoNotificationBuilder.kt b/node_modules/expo-notifications/android/src/main/java/expo/modules/notifications/notifications/presentation/builders/ExpoNotificationBuilder.kt
+index 610d303..c6f48d7 100644
+--- a/node_modules/expo-notifications/android/src/main/java/expo/modules/notifications/notifications/presentation/builders/ExpoNotificationBuilder.kt
++++ b/node_modules/expo-notifications/android/src/main/java/expo/modules/notifications/notifications/presentation/builders/ExpoNotificationBuilder.kt
+@@ -147,6 +147,32 @@ open class ExpoNotificationBuilder(
+       )
+     )
+ 
++    // LoopWave patch: scheduled playback is an alarm, and an alarm has to be
++    // able to start without a tap.
++    //
++    // The full screen intent is the same PendingIntent as the tap, so the app
++    // arrives at the JS notification-response handler either way and there is
++    // no second code path to keep working. On a locked screen Android launches
++    // it directly and the music starts by itself; on an unlocked screen a full
++    // screen intent is defined to degrade to a heads up notification, so that
++    // case still needs the tap. That is the platform's rule, not a shortcut.
++    //
++    // Opt in through the notification data rather than by subclassing, so the
++    // patch is one block in one method and nothing else about this builder
++    // changes for ordinary notifications.
++    if (content.body?.optBoolean(LOOPWAVE_ALARM_KEY, false) == true) {
++      builder.setCategory(NotificationCompat.CATEGORY_ALARM)
++      builder.setPriority(NotificationCompat.PRIORITY_MAX)
++      builder.setFullScreenIntent(
++        createNotificationResponseIntent(
++          context,
++          notification,
++          defaultAction
++        ),
++        true
++      )
++    }
++
+     if (notificationContent.containsImage()) {
+       val bitmap = notificationContent.getImage(context)
+       bitmap?.let { builder.setLargeIcon(it) }
+@@ -405,5 +431,11 @@ open class ExpoNotificationBuilder(
+       "expo.modules.notifications.default_notification_color"
+     const val EXTRAS_MARSHALLED_NOTIFICATION_REQUEST_KEY: String = "expo.notification_request"
+     const val EXTRAS_BODY_KEY = "body"
++
++    /**
++     * LoopWave patch. Set in the notification's `data` from
++     * src/services/scheduler/notifications.ts; both sides must agree on it.
++     */
++    const val LOOPWAVE_ALARM_KEY = "loopwaveAlarm"
+   }
+ }
