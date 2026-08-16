@@ -349,12 +349,33 @@ grep RECORD_AUDIO android/app/src/main/AndroidManifest.xml
 `READ_MEDIA_IMAGES` and `READ_MEDIA_VIDEO` are still blocked deliberately: the
 app reads audio and has no business touching photos.
 
-**A list inside a `BottomSheet` renders blank, clipped, or refuses to scroll.**
-The sheet wraps its children in a `ScrollView` by default, which is right for a
-handful of options and wrong for a `FlatList`: a `VirtualizedList` inside a plain
-`ScrollView` is handed unbounded height, stops virtualizing, and renders badly.
-Pass `scrollable={false}` so the list keeps its own bounded height and does its
-own scrolling. Two nested vertical `ScrollView`s break for the same reason.
+**A list inside a `BottomSheet` renders blank, scrolls slowly, or its rows look
+squashed.** Three separate things have to be right, and getting two of them is
+enough to look broken:
+
+1. Pass `scrollable={false}`. The sheet otherwise wraps children in a
+   `ScrollView`, and a `VirtualizedList` inside a plain `ScrollView` is handed
+   unbounded height and stops virtualizing. Two nested vertical `ScrollView`s
+   break the same way.
+2. Give the list a **definite** height, not a maximum. `maxHeight` alone is still
+   an indefinite constraint, so the list lays out every row it has and
+   virtualization never engages. Use
+   `height: Math.min(CAP, count * ROW_HEIGHT)`, which is definite and still
+   shrinks to fit a short list.
+3. Give rows a fixed `height` and supply `getItemLayout`. A self-sizing row gets
+   compressed when the list is short of space, which is what makes artwork and
+   labels shrink, and without `getItemLayout` the list measures its way to every
+   offset instead of computing it.
+
+`Artwork` is memoized for the same reason: it renders a native `LinearGradient`
+per row, and an unmemoized one re-renders every visible row on any parent
+update.
+
+**A recording completes but `recorder.uri` is `null`.** `record()` needs
+`await recorder.prepareToRecordAsync()` first, and it has to be redone for every
+take because stopping finalises the file the preparation set up. Skipping it
+fails silently: `record()` appears to work and `stop()` returns normally, so the
+take is simply gone with nothing pointing at the cause.
 
 **`libgbm.so.1: cannot open shared object file`** when starting the dev server.
 React Native DevTools ships an Electron shell that needs Mesa's buffer manager.

@@ -118,6 +118,21 @@ Filenames keep the artist in front (`Artist - Title (take …)`), because
 `parseFilename` reads that convention back out, so a take files itself under the
 same artist as its source instead of under "Unknown artist".
 
+## The recorder has to be prepared, every take
+
+`await recorder.prepareToRecordAsync()` before `record()`, and again for each
+take, because stopping finalises the file the preparation set up.
+
+Skipping it fails in the worst way available: `record()` returns without
+complaint, the timer counts up, `stop()` resolves, and only `uri` gives it away
+by being `null`. The take is gone with nothing pointing at why. Both
+`useOverdubSession` and `useLatencyCalibration` prepare before recording.
+
+In the session it happens during setup rather than at the punch-in, so the
+`record()` call at the anchor stays a bare synchronous one. Preparing there would
+put file setup in between the two position reads the anchor is derived from and
+widen the very gap the midpoint trick exists to narrow.
+
 ## Headphones
 
 Through a speaker the microphone records the backing track alongside the voice,

@@ -23,6 +23,21 @@ import { useThemeColors } from "../../theme/ThemeProvider";
 import type { RootStackParamList } from "../../navigation/types";
 
 /**
+ * Fixed row height for the track picker.
+ *
+ * Explicit rather than derived from padding, for two reasons. A row that sizes
+ * itself gets squeezed when the list is short of space, which is what made the
+ * artwork and labels shrink. And a known height is what `getItemLayout` needs:
+ * with it the list can place any row arithmetically instead of measuring its
+ * way there, which is the difference between smooth scrolling and a stutter on
+ * a library of any size.
+ */
+const TRACK_ROW_HEIGHT = 56;
+
+/** Cap for the picker list. Also the sheet's cap, so the two agree. */
+const PICKER_MAX_HEIGHT = 420;
+
+/**
  * Record a new part over an existing track.
  *
  * The sync problem is handled in `services/overdub`; this screen's job is to
@@ -73,7 +88,7 @@ export function OverdubScreen() {
 				}}
 				style={({ pressed }) => ({
 					opacity: pressed ? 0.6 : 1,
-					paddingVertical: spacing.sm,
+					height: TRACK_ROW_HEIGHT,
 					flexDirection: "row",
 					alignItems: "center",
 					gap: spacing.md,
@@ -95,6 +110,16 @@ export function OverdubScreen() {
 			</Pressable>
 		),
 		[resetSession],
+	);
+
+	// Lets the list skip measuring every row it scrolls past.
+	const getItemLayout = useCallback(
+		(_data: ArrayLike<Track> | null | undefined, index: number) => ({
+			length: TRACK_ROW_HEIGHT,
+			offset: TRACK_ROW_HEIGHT * index,
+			index,
+		}),
+		[],
 	);
 
 	return (
@@ -283,6 +308,7 @@ export function OverdubScreen() {
 				// The list below scrolls itself; wrapping it in the sheet's own
 				// ScrollView would break its virtualization.
 				scrollable={false}
+				maxHeight={PICKER_MAX_HEIGHT}
 			>
 				{tracks.length === 0 ? (
 					<Text variant="small" className="text-content-secondary">
@@ -293,6 +319,22 @@ export function OverdubScreen() {
 						data={tracks}
 						keyExtractor={(item) => item.id}
 						renderItem={renderTrack}
+						getItemLayout={getItemLayout}
+						// A definite height, not a cap. A list given only a maximum
+						// has an indefinite one, so it lays out every row it has and
+						// virtualization never engages, which is what made a large
+						// library crawl. Shrinking to fit a short list keeps the
+						// sheet from being needlessly tall.
+						style={{
+							height: Math.min(
+								PICKER_MAX_HEIGHT,
+								tracks.length * TRACK_ROW_HEIGHT,
+							),
+						}}
+						initialNumToRender={10}
+						maxToRenderPerBatch={10}
+						windowSize={9}
+						removeClippedSubviews
 					/>
 				)}
 			</BottomSheet>

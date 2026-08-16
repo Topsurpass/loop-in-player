@@ -1,3 +1,4 @@
+import { useCallback } from "react";
 import { FlatList, Pressable, View } from "react-native";
 import { Download } from "lucide-react-native";
 
@@ -6,6 +7,16 @@ import { BottomSheet } from "../ui/BottomSheet";
 import { Text } from "../ui/Text";
 import { spacing } from "../../theme/tokens";
 import { useThemeColors } from "../../theme/ThemeProvider";
+
+/**
+ * Fixed row height, so the list can place rows arithmetically through
+ * `getItemLayout` instead of measuring each one, and so a row cannot be
+ * squeezed when space is tight.
+ */
+const LINK_ROW_HEIGHT = 60;
+
+/** Cap for the list, shared with the sheet so the two agree. */
+const LINKS_MAX_HEIGHT = 420;
 
 export interface PageLinksSheetProps {
 	visible: boolean;
@@ -30,6 +41,15 @@ export function PageLinksSheet({
 }: PageLinksSheetProps) {
 	const colors = useThemeColors();
 
+	const getItemLayout = useCallback(
+		(_data: ArrayLike<PageAudioLink> | null | undefined, index: number) => ({
+			length: LINK_ROW_HEIGHT,
+			offset: LINK_ROW_HEIGHT * index,
+			index,
+		}),
+		[],
+	);
+
 	return (
 		<BottomSheet
 			visible={visible}
@@ -37,6 +57,7 @@ export function PageLinksSheet({
 			// The list scrolls itself, so the sheet must not wrap it. The empty
 			// state is plain text and wants the sheet's scrolling back.
 			scrollable={links.length === 0}
+			maxHeight={LINKS_MAX_HEIGHT}
 			title={
 				links.length === 0
 					? "No audio on this page"
@@ -53,6 +74,16 @@ export function PageLinksSheet({
 				<FlatList
 					data={links}
 					keyExtractor={(link) => link.url}
+					getItemLayout={getItemLayout}
+					// A definite height rather than a cap: a list given only a
+					// maximum has an indefinite one and never virtualizes.
+					style={{
+						height: Math.min(LINKS_MAX_HEIGHT, links.length * LINK_ROW_HEIGHT),
+					}}
+					initialNumToRender={10}
+					maxToRenderPerBatch={10}
+					windowSize={9}
+					removeClippedSubviews
 					renderItem={({ item }) => (
 						<Pressable
 							accessibilityRole="button"
@@ -60,7 +91,7 @@ export function PageLinksSheet({
 							onPress={() => onSelect(item)}
 							style={({ pressed }) => ({
 								opacity: pressed ? 0.6 : 1,
-								paddingVertical: spacing.md,
+								height: LINK_ROW_HEIGHT,
 								flexDirection: "row",
 								alignItems: "center",
 								gap: spacing.md,

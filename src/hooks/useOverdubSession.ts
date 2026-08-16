@@ -177,6 +177,28 @@ export function useOverdubSession(
 			await setAudioModeAsync(RECORDING_MODE);
 			if (!mountedRef.current) return;
 
+			// Without this the recorder has no output file, so `record()` appears to
+			// work, `stop()` returns, and `uri` is null: the take is simply gone. It
+			// has to be redone for every take, because stopping finalises the file
+			// the preparation set up.
+			//
+			// Done here, well before the punch-in, so `record()` at the anchor stays a
+			// bare synchronous call. Preparing at the punch-in would put file setup
+			// between the two position reads the anchor is derived from.
+			try {
+				await recorder.prepareToRecordAsync();
+			} catch (cause) {
+				setError(
+					cause instanceof Error
+						? `The recorder could not be started. ${cause.message}`
+						: "The recorder could not be started.",
+				);
+				setPhaseSafe("error");
+				await setAudioModeAsync(PLAYBACK_MODE);
+				return;
+			}
+			if (!mountedRef.current) return;
+
 			// Awaited, not fired and forgotten. `seekTo` is asynchronous, and with
 			// the count-in off the anchor is read a moment later; a seek still in
 			// flight at that point would have the anchor record the old position

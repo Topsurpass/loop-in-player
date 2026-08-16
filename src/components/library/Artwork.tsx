@@ -1,3 +1,4 @@
+import { memo } from 'react';
 import { Image } from 'expo-image';
 import { LinearGradient } from 'expo-linear-gradient';
 
@@ -22,7 +23,12 @@ export interface ArtworkProps {
  * whole list, each track gets a gradient and initials derived from its id, so
  * rows stay visually distinct and a given song always looks the same.
  */
-export function Artwork({ track, size, radius = radii.md, decorative = true }: ArtworkProps) {
+export const Artwork = memo(function Artwork({
+  track,
+  size,
+  radius = radii.md,
+  decorative = true,
+}: ArtworkProps) {
   const accessibility = decorative
     ? { accessibilityElementsHidden: true, importantForAccessibility: 'no-hide-descendants' as const }
     : { accessibilityRole: 'image' as const, accessibilityLabel: `Artwork for ${track.title}` };
@@ -77,4 +83,4 @@ export function Artwork({ track, size, radius = radii.md, decorative = true }: A
       ) : null}
     </LinearGradient>
   );
-}
+});

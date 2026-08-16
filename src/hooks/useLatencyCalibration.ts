@@ -104,6 +104,22 @@ export function useLatencyCalibration(): LatencyCalibrationApi {
 			await setAudioModeAsync(RECORDING_MODE);
 			if (!mountedRef.current) return;
 
+			// Same requirement as a take: without preparing, `record()` writes
+			// nowhere and `uri` comes back null.
+			try {
+				await recorder.prepareToRecordAsync();
+			} catch (cause) {
+				setError(
+					cause instanceof Error
+						? `The recorder could not be started. ${cause.message}`
+						: "The recorder could not be started.",
+				);
+				setPhase("error");
+				await setAudioModeAsync(PLAYBACK_MODE);
+				return;
+			}
+			if (!mountedRef.current) return;
+
 			// Created rather than hooked, because this player exists for about two
 			// seconds and must not be tied to a render.
 			const clickPlayer = createAudioPlayer({ uri: clickUri });
