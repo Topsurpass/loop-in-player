@@ -9,6 +9,7 @@ import {
   FolderSearch,
   Globe,
   Info,
+  Mic,
   Moon,
   Repeat,
   ShieldCheck,
@@ -145,6 +146,17 @@ export function SettingsScreen() {
             }
           />
         </SettingsGroup>
+
+        {Platform.OS !== 'web' ? (
+          <SettingsGroup title="Recording">
+            <SettingsRow
+              icon={<Mic size={18} color={colors.accent} />}
+              label="Record over a track"
+              description="Sing or play along and keep both"
+              onPress={() => navigation.navigate('Overdub')}
+            />
+          </SettingsGroup>
+        ) : null}
 
         <SettingsGroup title="Scheduling">
           <SettingsRow

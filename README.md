@@ -105,6 +105,7 @@ src/
 │   │                      and the AudioService singleton that owns playback
 │   ├── media-library/     platform-split scanning (see its README)
 │   ├── web-import/        in-app browser logic (see its README)
+│   ├── overdub/           record over a track: sync, mix (see its README)
 │   ├── waveform/          WaveformProvider contract (see its README)
 │   └── storage/           AsyncStorage persistence wiring
 ├── stores/                Zustand: library, playback, loops, playlists, settings,
@@ -242,6 +243,16 @@ playable and is not. Saved loops and playlists *do* survive, keyed on a hash of
 filename and size, so re-picking the same file restores its loop. Making the
 audio itself durable means holding the bytes in IndexedDB and rebuilding object
 URLs on load; that would slot in behind the same `MediaLibraryStrategy` contract.
+
+**Overdub takes need headphones, and sync should be measured once.** Through a
+speaker the microphone records the backing track alongside your voice, so it
+lands in the mix twice, comb-filtered against itself; no code can fix that. Every
+device also records slightly late, by an amount that runs from a few
+milliseconds to over 200, and no cross-platform API reports it honestly. LoopWave
+measures it by playing a click into its own microphone and storing the result per
+device, with a manual control as the fine-tune. Calibration is the one part that
+wants the speaker rather than headphones. See
+[`src/services/overdub/README.md`](src/services/overdub/README.md).
 
 **The in-app browser saves files a page links to, and nothing else.** It reads
 `<a href>` values, which is to say the downloads a site is already offering. It

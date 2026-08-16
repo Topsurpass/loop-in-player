@@ -301,6 +301,21 @@ class AudioService {
     this.loopController.sync();
   }
 
+  /**
+   * Stop playing, keeping the queue and position.
+   *
+   * Separate from `togglePlayPause` because a caller that needs silence needs it
+   * unconditionally: toggling when already paused would start playback, which
+   * is the opposite of the intent. Used when another screen takes over the
+   * audio session, such as recording an overdub.
+   */
+  pause(): void {
+    if (!this.engine.isPlaying()) return;
+    this.engine.pause();
+    usePlaybackStore.getState().commitResumePosition(this.engine.getPosition());
+    this.loopController.sync();
+  }
+
   async togglePlayPause(): Promise<void> {
     await this.initialize();
 

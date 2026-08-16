@@ -13,6 +13,7 @@ import { SearchScreen } from '../screens/search/SearchScreen';
 import { SavedLoopsScreen } from '../screens/saved-loops/SavedLoopsScreen';
 import { SchedulesScreen } from '../screens/schedules/SchedulesScreen';
 import { BrowserScreen } from '../screens/browser/BrowserScreen';
+import { OverdubScreen } from '../screens/overdub/OverdubScreen';
 import { ScheduleEditorScreen } from '../screens/schedules/ScheduleEditorScreen';
 import { PlaylistDetailScreen } from '../screens/playlist-detail/PlaylistDetailScreen';
 import { CollectionScreen } from '../screens/collection/CollectionScreen';
@@ -85,6 +86,7 @@ export function RootNavigator() {
         <Stack.Screen name="SavedLoops" component={SavedLoopsScreen} />
         <Stack.Screen name="Schedules" component={SchedulesScreen} />
         <Stack.Screen name="Browser" component={BrowserScreen} />
+        <Stack.Screen name="Overdub" component={OverdubScreen} />
         <Stack.Screen name="ScheduleEditor" component={ScheduleEditorScreen} />
         <Stack.Screen name="PlaylistDetail" component={PlaylistDetailScreen} />
         <Stack.Screen name="Collection" component={CollectionScreen} />

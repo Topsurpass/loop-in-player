@@ -66,7 +66,8 @@
         {
           "enableBackgroundPlayback": true,
           "enableBackgroundRecording": false,
-          "recordAudioAndroid": false
+          "recordAudioAndroid": true,
+          "microphonePermission": "LoopWave uses the microphone to record your voice or instrument over a track you are playing."
         }
       ],
       [

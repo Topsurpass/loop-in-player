@@ -168,7 +168,7 @@ export function BrowserScreen() {
 						style={{ backgroundColor: colors.background }}
 					/>
 				) : (
-					<BrowserStartPage onOpen={setUrl} />
+					<BrowserStartPage />
 				)}
 			</View>
 

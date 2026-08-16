@@ -29,7 +29,6 @@ on streaming sites, which is the intended outcome.
 | `audioLink.ts` | Is this audio, and what should the file be called |
 | `pageScan.ts` | The injected script, and parsing what it sends back |
 | `download.ts` | Fetch into the sandbox, with progress and cancel |
-| `sources.ts` | Starting points offered on the blank page |
 
 Everything except `download.ts` is pure and covered by tests, which is the whole
 reason the split exists: these are same-input-same-answer questions asked from

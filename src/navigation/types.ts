@@ -18,6 +18,8 @@ export type RootStackParamList = {
   Schedules: undefined;
   /** In-app browser for downloading audio into the library. Native only. */
   Browser: undefined;
+  /** Record a new part over an existing track. Native only. */
+  Overdub: { trackId?: string } | undefined;
   ScheduleEditor: { scheduleId?: string };
   PlaylistDetail: { playlistId: string };
   /** Album and artist detail share one screen, distinguished by `kind`. */
