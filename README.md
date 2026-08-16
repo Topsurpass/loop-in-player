@@ -327,6 +327,35 @@ nothing.
 
 ## Troubleshooting
 
+**A permission the app clearly needs never appears in Android's app settings.**
+Check `android.blockedPermissions` in `app.json` before anything else. It emits
+`tools:node="remove"` into the manifest, which strips the permission from the
+built APK even when a library's config plugin adds it and even when the same
+permission is also listed in `android.permissions`. Blocked wins. The symptom is
+particularly confusing because the request call returns "denied" instantly with
+no system dialog, so it looks like the user refused.
+
+This bit recording: `RECORD_AUDIO` was blocked in the original scaffold, back
+when a music player had no reason to record, and stayed blocked when overdubbing
+was added. Verify by reading the generated line, not by grepping for the name:
+
+```bash
+npx expo prebuild --platform android --no-install
+grep RECORD_AUDIO android/app/src/main/AndroidManifest.xml
+# want:    <uses-permission android:name="android.permission.RECORD_AUDIO"/>
+# not:     ... android:name="android.permission.RECORD_AUDIO" tools:node="remove"/>
+```
+
+`READ_MEDIA_IMAGES` and `READ_MEDIA_VIDEO` are still blocked deliberately: the
+app reads audio and has no business touching photos.
+
+**A list inside a `BottomSheet` renders blank, clipped, or refuses to scroll.**
+The sheet wraps its children in a `ScrollView` by default, which is right for a
+handful of options and wrong for a `FlatList`: a `VirtualizedList` inside a plain
+`ScrollView` is handed unbounded height, stops virtualizing, and renders badly.
+Pass `scrollable={false}` so the list keeps its own bounded height and does its
+own scrolling. Two nested vertical `ScrollView`s break for the same reason.
+
 **`libgbm.so.1: cannot open shared object file`** when starting the dev server.
 React Native DevTools ships an Electron shell that needs Mesa's buffer manager.
 It is cosmetic: Metro starts and bundles normally without it, only the DevTools

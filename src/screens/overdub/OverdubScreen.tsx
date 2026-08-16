@@ -280,6 +280,9 @@ export function OverdubScreen() {
 				visible={pickerOpen}
 				onClose={() => setPickerOpen(false)}
 				title="Record over"
+				// The list below scrolls itself; wrapping it in the sheet's own
+				// ScrollView would break its virtualization.
+				scrollable={false}
 			>
 				{tracks.length === 0 ? (
 					<Text variant="small" className="text-content-secondary">

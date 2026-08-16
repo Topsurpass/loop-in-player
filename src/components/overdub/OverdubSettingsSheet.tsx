@@ -1,4 +1,4 @@
-import { ScrollView, View } from "react-native";
+import { View } from "react-native";
 
 import { BottomSheet } from "../ui/BottomSheet";
 import { Button } from "../ui/Button";
@@ -43,7 +43,12 @@ export function OverdubSettingsSheet({
 
 	return (
 		<BottomSheet visible={visible} onClose={onClose} title="Adjustments" maxHeight={560}>
-			<ScrollView showsVerticalScrollIndicator={false}>
+			{/*
+				No ScrollView here. The sheet already provides one, and two nested
+				vertical scroll views fight each other: the inner one gets
+				unbounded height from the outer and neither scrolls properly.
+			*/}
+			<View>
 				<Stepper
 					label="Sync"
 					hint="How far the voice moves to line up with the music. Raise it if your voice sounds late."
@@ -130,7 +135,7 @@ export function OverdubSettingsSheet({
 					backing track up as well as your voice, and it ends up twice in the
 					mix.
 				</Text>
-			</ScrollView>
+			</View>
 		</BottomSheet>
 	);
 }

@@ -13,6 +13,16 @@ export interface BottomSheetProps {
   children: ReactNode;
   /** Cap the content height so a long list scrolls instead of filling the screen. */
   maxHeight?: number;
+  /**
+   * Set `false` when the content scrolls itself, which means a `FlatList` or any
+   * other virtualized list.
+   *
+   * The default wraps children in a `ScrollView`, which is right for a handful
+   * of options and wrong for a list. A `VirtualizedList` inside a `ScrollView`
+   * is handed unbounded height, so it stops virtualizing and renders badly or
+   * not at all. Two nested vertical `ScrollView`s misbehave for the same reason.
+   */
+  scrollable?: boolean;
 }
 
 /**
@@ -23,7 +33,14 @@ export interface BottomSheetProps {
  * app needs one sheet behaviour, and the platform one already handles the back
  * button, focus, and the screen reader correctly.
  */
-export function BottomSheet({ visible, onClose, title, children, maxHeight = 460 }: BottomSheetProps) {
+export function BottomSheet({
+  visible,
+  onClose,
+  title,
+  children,
+  maxHeight = 460,
+  scrollable = true,
+}: BottomSheetProps) {
   const colors = useThemeColors();
   const insets = useSafeAreaInsets();
 
@@ -68,9 +85,16 @@ export function BottomSheet({ visible, onClose, title, children, maxHeight = 460
             {title}
           </Text>
 
-          <ScrollView style={{ maxHeight }} contentContainerStyle={{ paddingHorizontal: spacing.gutter }}>
-            {children}
-          </ScrollView>
+          {scrollable ? (
+            <ScrollView style={{ maxHeight }} contentContainerStyle={{ paddingHorizontal: spacing.gutter }}>
+              {children}
+            </ScrollView>
+          ) : (
+            // Capped but not scrolled here. The child sizes itself up to the cap
+            // and does its own scrolling, which is what keeps a FlatList
+            // virtualizing.
+            <View style={{ maxHeight, paddingHorizontal: spacing.gutter }}>{children}</View>
+          )}
         </Pressable>
       </Pressable>
     </Modal>

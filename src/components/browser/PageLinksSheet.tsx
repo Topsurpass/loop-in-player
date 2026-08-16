@@ -34,6 +34,9 @@ export function PageLinksSheet({
 		<BottomSheet
 			visible={visible}
 			onClose={onClose}
+			// The list scrolls itself, so the sheet must not wrap it. The empty
+			// state is plain text and wants the sheet's scrolling back.
+			scrollable={links.length === 0}
 			title={
 				links.length === 0
 					? "No audio on this page"

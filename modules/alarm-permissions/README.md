@@ -66,9 +66,16 @@ needs the tap.
 
 ## Permissions
 
-Declared in this module's `AndroidManifest.xml` rather than in `app.json`, so
-they travel with the code that reads them and cannot drift apart from it. The
-Gradle manifest merger folds them into the app.
+Declared in this module's `AndroidManifest.xml`, so they travel with the code
+that reads them, and the Gradle manifest merger folds them into the app.
+
+They are also listed in `app.json` under `android.permissions`. That is
+belt-and-braces rather than an accident: `android.blockedPermissions` in
+`app.json` overrides everything, including a library manifest, and it silently
+stripped `RECORD_AUDIO` from the build for a whole release of the overdub
+feature. Being explicit in the one file that can veto them makes the intent
+visible where the veto lives. The merger deduplicates, so the two declarations
+cost nothing.
 
 `USE_EXACT_ALARM` is deliberately not used. It is granted automatically and needs
 no settings trip, but Google Play restricts it to apps whose core function is an
